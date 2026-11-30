@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
 import { createOutfit, fetchClosetItemsForOutfit } from '../services/outfits.js'
-import { analyzeOutfitImage, removeAnalysisImage, uploadAnalysisImage } from '../services/outfitAnalysis.js'
+import { analyzeOutfitImage, normalizeAnalysisImage, removeAnalysisImage, uploadAnalysisImage } from '../services/outfitAnalysis.js'
 import { createPost } from '../services/posts.js'
 
 function todayKey() {
@@ -109,9 +109,10 @@ function DocumentOutfitScreen({ initialItemId = null, initialWornOn = null, onBa
     setAnalysisResult(null)
     let storagePath = null
     try {
-      storagePath = await uploadAnalysisImage(userId, image)
+      const analysisImage = await normalizeAnalysisImage(image)
+      storagePath = await uploadAnalysisImage(userId, analysisImage)
       setAnalysisStatus('analyzing')
-      const result = await analyzeOutfitImage(storagePath, image.mimeType)
+      const result = await analyzeOutfitImage(storagePath, analysisImage.mimeType)
       setAnalysisResult(result)
       setSelectedIds((result.matches || []).map((match) => match.clothing_item_id))
       setAnalysisStatus('complete')

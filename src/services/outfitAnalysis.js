@@ -1,6 +1,36 @@
 import { supabase } from '../lib/supabase.js'
+import * as ImageManipulator from 'expo-image-manipulator'
 
 const BUCKET = 'outfit-analysis-temp'
+const MAX_ANALYSIS_DIMENSION = 1600
+
+export async function normalizeAnalysisImage(image) {
+  if (!image?.uri) throw new Error('Choose an outfit photo before analyzing it.')
+
+  const width = Number(image.width) || 0
+  const height = Number(image.height) || 0
+  const largestDimension = Math.max(width, height)
+  const resizeActions = largestDimension > MAX_ANALYSIS_DIMENSION
+    ? [{
+      resize: width >= height
+        ? { width: MAX_ANALYSIS_DIMENSION }
+        : { height: MAX_ANALYSIS_DIMENSION },
+    }]
+    : []
+  const result = await ImageManipulator.manipulateAsync(image.uri, resizeActions, {
+    compress: 0.78,
+    format: ImageManipulator.SaveFormat.JPEG,
+  })
+
+  return {
+    ...image,
+    fileName: `${image.fileName?.replace(/\.[^.]+$/, '') || 'outfit'}.jpg`,
+    mimeType: 'image/jpeg',
+    uri: result.uri,
+    width: result.width,
+    height: result.height,
+  }
+}
 
 function fileExtension(image) {
   const mimeExtension = image.mimeType?.split('/')[1]
