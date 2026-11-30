@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { updateMarketplaceListing } from '../services/marketplace.js'
 
 const CATEGORIES = [['Hats', 'hats'], ['Accessories', 'accessories'], ['Shirts', 'shirts'], ['Pants', 'pants'], ['Shoes', 'shoes'], ['Outerwear', 'outerwear']]
@@ -30,7 +30,7 @@ function EditListingScreen({ listing, onBack, onSaved }) {
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}><Pressable disabled={saving} onPress={onBack}><Text style={styles.backText}>‹ Back</Text></Pressable><Text style={styles.headerTitle}>Edit listing</Text><View style={styles.spacer} /></View>
         <Text style={styles.note}>Image management will be added separately. Existing listing photos are preserved.</Text>
@@ -47,7 +47,7 @@ function EditListingScreen({ listing, onBack, onSaved }) {
         <Field label="Location" value={form.location_label} onChangeText={(value) => updateField('location_label', value)} editable={!saving} />
         <Pressable disabled={saving} onPress={save} style={styles.saveButton}><Text style={styles.saveText}>{saving ? 'Saving…' : 'Save changes'}</Text></Pressable>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   )
 }
 

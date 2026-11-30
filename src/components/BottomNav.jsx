@@ -29,7 +29,8 @@ const styles = StyleSheet.create({
   },
   tab: {
     alignItems: 'center',
-    minWidth: 60,
+    flex: 1,
+    minWidth: 0,
     paddingVertical: 6,
   },
   tabLabel: {
