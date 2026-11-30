@@ -1,8 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const BUCKET = 'outfit-analysis-temp'
-const DEFAULT_MODEL = 'gemini-2.5-flash'
-const MAX_GEMINI_ATTEMPTS = 3
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite'
 const RETRYABLE_GEMINI_STATUSES = new Set([429, 503])
 const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -30,10 +29,6 @@ function bytesToBase64(bytes: Uint8Array) {
     binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize))
   }
   return btoa(binary)
-}
-
-function wait(milliseconds: number) {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds))
 }
 
 function responseSchema() {
@@ -67,6 +62,12 @@ function responseSchema() {
     },
     required: ['matches', 'unmatched_garments'],
   }
+}
+
+function thinkingConfigForModel(model: string) {
+  if (model.startsWith('gemini-3')) return { thinkingLevel: 'low' }
+  if (model.startsWith('gemini-2.5')) return { thinkingBudget: 0 }
+  return undefined
 }
 
 function validateMatches(result: any, closetItems: Array<{ id: string }>) {
@@ -103,6 +104,8 @@ Deno.serve(async (request) => {
 
   let storagePath = ''
   try {
+    const startedAt = Date.now()
+    const mark = (label: string) => console.log(`[outfit-analysis] ${label}: ${Date.now() - startedAt}ms`)
     const body = await request.json()
     storagePath = body.storagePath || ''
     const mimeType = body.mimeType || 'image/jpeg'
@@ -114,50 +117,53 @@ Deno.serve(async (request) => {
     const { data: { user }, error: userError } = await supabase.auth.getUser()
     if (userError || !user) return jsonResponse({ error: 'You must be signed in to analyze an outfit.' }, 401)
     if (storagePath.split('/')[0] !== user.id) return jsonResponse({ error: 'You do not own this analysis image.' }, 403)
+    mark('authenticated')
 
     const { data: image, error: imageError } = await supabase.storage.from(BUCKET).download(storagePath)
     if (imageError || !image) return jsonResponse({ error: 'The temporary outfit image could not be loaded.' }, 400)
+    mark('image downloaded')
 
     const { data: closetItems, error: closetError } = await supabase
       .from('clothing_items')
-      .select('id, name, category, color, brand, description')
+      .select('id, name, category, color')
       .eq('user_id', user.id)
       .order('name', { ascending: true })
     if (closetError) return jsonResponse({ error: 'Your closet could not be loaded for analysis.' }, 500)
     if (!closetItems?.length) return jsonResponse({ matches: [], unmatched_garments: [], message: 'Add closet items before using outfit analysis.' })
+    mark(`closet loaded (${closetItems.length} items)`)
 
     const imageBytes = new Uint8Array(await image.arrayBuffer())
-    const closetCatalog = closetItems.map(({ id, name, category, color, brand, description }) => ({ id, name, category, color, brand, description }))
+    const closetCatalog = closetItems.map(({ id, name, category, color }) => ({ id, name, category, color }))
     const prompt = [
-      'Analyze the outfit photo and suggest matching items from the supplied closet catalog.',
+      'Identify garments in the outfit photo and match them to the closet catalog.',
       'Only return clothing_item_id values that appear in the catalog.',
-      'Do not guess when the photo is unclear. Put unclear garments in unmatched_garments.',
+      'Do not guess unclear matches; put those garments in unmatched_garments.',
       'The confidence value must be between 0 and 1.',
       `Closet catalog: ${JSON.stringify(closetCatalog)}`,
     ].join('\n')
     const model = Deno.env.get('GEMINI_MODEL') || DEFAULT_MODEL
+    const thinkingConfig = thinkingConfigForModel(model)
     const requestBody = JSON.stringify({
       contents: [{ parts: [
         { text: prompt },
         { inline_data: { data: bytesToBase64(imageBytes), mime_type: mimeType } },
       ] }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: responseSchema() },
+      generationConfig: {
+        maxOutputTokens: 400,
+        responseMimeType: 'application/json',
+        responseSchema: responseSchema(),
+        ...(thinkingConfig ? { thinkingConfig } : {}),
+      },
     })
+    mark(`request prepared (${imageBytes.length} image bytes, ${model})`)
 
-    let geminiResponse: Response | null = null
-    for (let attempt = 1; attempt <= MAX_GEMINI_ATTEMPTS; attempt += 1) {
-      geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-        body: requestBody,
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-
-      if (geminiResponse.ok || !RETRYABLE_GEMINI_STATUSES.has(geminiResponse.status) || attempt === MAX_GEMINI_ATTEMPTS) break
-
-      const delay = attempt * 1000
-      console.warn(`Gemini returned ${geminiResponse.status}; retrying in ${delay}ms (attempt ${attempt + 1}/${MAX_GEMINI_ATTEMPTS})`)
-      await wait(delay)
-    }
+    mark('Gemini request started')
+    const geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      body: requestBody,
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+    })
+    mark(`Gemini responded (${geminiResponse.status})`)
 
     if (!geminiResponse?.ok) {
       const status = geminiResponse?.status || 502
@@ -182,7 +188,9 @@ Deno.serve(async (request) => {
     const geminiResult = await geminiResponse.json()
     const text = geminiResult.candidates?.[0]?.content?.parts?.find((part: any) => part.text)?.text
     if (!text) return jsonResponse({ error: 'Gemini returned no usable outfit analysis.' }, 502)
-    return jsonResponse(validateMatches(JSON.parse(text), closetItems))
+    const validated = validateMatches(JSON.parse(text), closetItems)
+    mark('response parsed')
+    return jsonResponse(validated)
   } catch (error) {
     console.error('Outfit analysis failed:', error instanceof Error ? error.message : 'Unknown error')
     return jsonResponse({ error: 'Outfit analysis failed. You can continue by selecting items manually.' }, 500)
