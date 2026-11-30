@@ -1,26 +1,42 @@
 import { useState, useEffect } from 'react'
-import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, SafeAreaView, StyleSheet, View } from 'react-native'
 import { supabase } from './lib/supabase.js'
 import { getProfile } from './services/profile.js'
-import HomeHeader from './components/HomeHeader.jsx'
-import ForgottenItemCard from './components/ForgottenItemCard.jsx'
-import FitOfTheDayCard from './components/FitOfTheDayCard.jsx'
-import PostStreakCard from './components/PostStreakCard.jsx'
 import BottomNav from './components/BottomNav.jsx'
 import ClosetScreen from './components/ClosetScreen.jsx'
 import CommunityScreen from './components/CommunityScreen.jsx'
+import HomeScreen from './components/HomeScreen.jsx'
 import AddItemScreen from './components/AddItemScreen.jsx'
 import LoginScreen from './components/LoginScreen.jsx'
 import MarketplaceScreen from './components/MarketplaceScreen.jsx'
+import CreateListingScreen from './components/CreateListingScreen.jsx'
+import MyListingsScreen from './components/MyListingsScreen.jsx'
+import ChatScreen from './components/ChatScreen.jsx'
 import ProfileScreen from './components/ProfileScreen.jsx'
 import DocumentOutfitScreen from './components/DocumentOutfitScreen.jsx'
+import { startListingConversation } from './services/chat.js'
 
 function App() {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
   const [activeTab, setActiveTab] = useState('Home')
   const [showAddItem, setShowAddItem] = useState(false)
+  const [showCreateListing, setShowCreateListing] = useState(false)
+  const [showMyListings, setShowMyListings] = useState(false)
+  const [chatConversationId, setChatConversationId] = useState(null)
+  const [chatConversation, setChatConversation] = useState(null)
+  const [myMarketplaceInitialTab, setMyMarketplaceInitialTab] = useState('listings')
   const [showDocumentOutfit, setShowDocumentOutfit] = useState(false)
+  const [preselectedItemId, setPreselectedItemId] = useState(null)
+  const [initialWornOn, setInitialWornOn] = useState(null)
+  const [fitRefreshKey, setFitRefreshKey] = useState(0)
+  const [sharedToday, setSharedToday] = useState(false)
+
+  const openDocumentOutfit = (wornOn = null, itemId = null) => {
+    setInitialWornOn(wornOn)
+    setPreselectedItemId(itemId)
+    setShowDocumentOutfit(true)
+  }
 
   useEffect(() => {
     // Check current session on mount
@@ -38,6 +54,16 @@ function App() {
   }, [])
 
   const userId = session?.user?.id
+
+  const openListingConversation = async (listing) => {
+    try {
+      const conversationId = await startListingConversation(listing.listing_id)
+      setChatConversation(null)
+      setChatConversationId(conversationId)
+    } catch (error) {
+      Alert.alert('Could not start conversation', error?.message || 'Please try again.')
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -67,8 +93,20 @@ function App() {
     return <AddItemScreen onBack={() => setShowAddItem(false)} />
   }
 
+  if (showCreateListing) {
+    return <CreateListingScreen onBack={() => setShowCreateListing(false)} />
+  }
+
+  if (chatConversationId) {
+    return <ChatScreen conversation={chatConversation} conversationId={chatConversationId} onBack={() => { setChatConversationId(null); setMyMarketplaceInitialTab('messages'); setShowMyListings(true) }} />
+  }
+
+  if (showMyListings) {
+    return <MyListingsScreen initialTab={myMarketplaceInitialTab} onBack={() => setShowMyListings(false)} onOpenConversation={(conversationId, conversation) => { setChatConversation(conversation); setChatConversationId(conversationId) }} />
+  }
+
   if (showDocumentOutfit) {
-    return <DocumentOutfitScreen onBack={() => setShowDocumentOutfit(false)} />
+    return <DocumentOutfitScreen initialItemId={preselectedItemId} initialWornOn={initialWornOn} onBack={() => setShowDocumentOutfit(false)} onSaved={({ shared }) => { setSharedToday(shared); setFitRefreshKey((key) => key + 1) }} userId={session.user.id} />
   }
 
   return (
@@ -77,27 +115,13 @@ function App() {
         {activeTab === 'Closet' ? (
           <ClosetScreen onAddItem={() => setShowAddItem(true)} />
         ) : activeTab === 'Marketplace' ? (
-          <MarketplaceScreen />
+          <MarketplaceScreen onCreateListing={() => setShowCreateListing(true)} onMessageSeller={openListingConversation} onMyListings={() => setShowMyListings(true)} />
         ) : activeTab === 'Community' ? (
           <CommunityScreen />
         ) : activeTab === 'Profile' ? (
           <ProfileScreen user={session.user} profile={profile} setProfile={setProfile} />
         ) : (
-          <ScrollView style={styles.main} contentContainerStyle={styles.homeContent} showsVerticalScrollIndicator={false}>
-            <HomeHeader user={session.user} profile={profile}>
-              <PostStreakCard userId={session.user.id} />
-            </HomeHeader>
-            <Pressable accessibilityRole="button" onPress={() => setShowDocumentOutfit(true)} style={styles.documentCard}>
-              <View style={styles.documentCardCopy}>
-                <Text style={styles.documentCardLabel}>Track your fit</Text>
-                <Text style={styles.documentCardTitle}>Document today's outfit</Text>
-                <Text style={styles.documentCardSubtitle}>Save a photo and mark the closet pieces you wore.</Text>
-              </View>
-              <Text style={styles.documentCardArrow}>›</Text>
-            </Pressable>
-            <FitOfTheDayCard />
-            <ForgottenItemCard onWear={() => setActiveTab('Community')} onList={() => setActiveTab('Marketplace')} />
-          </ScrollView>
+          <HomeScreen fitRefreshKey={fitRefreshKey} onListForgotten={() => setActiveTab('Marketplace')} onRecordPast={() => openDocumentOutfit('')} onRecordToday={() => openDocumentOutfit()} onWearForgotten={(item) => openDocumentOutfit(null, item.id)} profile={profile} sharedToday={sharedToday} user={session.user} />
         )}
         <BottomNav activeTab={activeTab} onChange={setActiveTab} />
       </View>
@@ -112,51 +136,6 @@ const styles = StyleSheet.create({
   },
   screen: {
     flex: 1,
-  },
-  main: {
-    flex: 1,
-  },
-  homeContent: {
-    paddingBottom: 24,
-  },
-  documentCard: {
-    alignItems: 'center',
-    backgroundColor: '#eee9ff',
-    borderColor: '#d9ccff',
-    borderRadius: 16,
-    borderWidth: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginHorizontal: 18,
-    marginTop: 22,
-    padding: 16,
-  },
-  documentCardCopy: {
-    flex: 1,
-  },
-  documentCardLabel: {
-    color: '#7651e8',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-  },
-  documentCardTitle: {
-    color: '#19171d',
-    fontSize: 17,
-    fontWeight: '700',
-    marginTop: 4,
-  },
-  documentCardSubtitle: {
-    color: '#756e7d',
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 4,
-  },
-  documentCardArrow: {
-    color: '#7651e8',
-    fontSize: 30,
-    marginLeft: 12,
   },
 })
 

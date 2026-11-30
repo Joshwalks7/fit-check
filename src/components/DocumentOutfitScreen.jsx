@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
 import { createOutfit, fetchClosetItemsForOutfit } from '../services/outfits.js'
+import { analyzeOutfitImage, removeAnalysisImage, uploadAnalysisImage } from '../services/outfitAnalysis.js'
+import { createPost } from '../services/posts.js'
 
 function todayKey() {
   const date = new Date()
@@ -17,18 +19,22 @@ function formatCategory(value) {
     : 'Uncategorized'
 }
 
-function DocumentOutfitScreen({ onBack }) {
+function DocumentOutfitScreen({ initialItemId = null, initialWornOn = null, onBack, onSaved, userId }) {
   const [image, setImage] = useState(null)
   const [closetItems, setClosetItems] = useState([])
   const [selectedIds, setSelectedIds] = useState([])
-  const [wornOn, setWornOn] = useState(todayKey)
+  const [wornOn, setWornOn] = useState(initialWornOn === null ? todayKey() : initialWornOn)
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
   const [loadingItems, setLoadingItems] = useState(true)
   const [itemsError, setItemsError] = useState(null)
   const [showPhotoOptions, setShowPhotoOptions] = useState(false)
+  const [showShareConfirmation, setShowShareConfirmation] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
+  const [analysisStatus, setAnalysisStatus] = useState('idle')
+  const [analysisError, setAnalysisError] = useState(null)
+  const [analysisResult, setAnalysisResult] = useState(null)
 
   const loadItems = async () => {
     setLoadingItems(true)
@@ -47,7 +53,12 @@ function DocumentOutfitScreen({ onBack }) {
 
     fetchClosetItemsForOutfit()
       .then((items) => {
-        if (active) setClosetItems(items)
+        if (active) {
+          setClosetItems(items)
+          if (initialItemId && items.some((item) => item.id === initialItemId)) {
+            setSelectedIds([initialItemId])
+          }
+        }
       })
       .catch((error) => {
         if (active) setItemsError(error.message)
@@ -57,7 +68,7 @@ function DocumentOutfitScreen({ onBack }) {
       })
 
     return () => { active = false }
-  }, [])
+  }, [initialItemId])
 
   const pickImage = async (source) => {
     if (source === 'camera') {
@@ -79,7 +90,36 @@ function DocumentOutfitScreen({ onBack }) {
       : await ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ['images'] })
 
     setShowPhotoOptions(false)
-    if (!result.canceled) setImage(result.assets[0])
+    if (!result.canceled) {
+      setImage(result.assets[0])
+      setAnalysisStatus('idle')
+      setAnalysisError(null)
+      setAnalysisResult(null)
+    }
+  }
+
+  const analyzeImage = async () => {
+    if (!image) {
+      setAnalysisError('Add an outfit photo before analyzing it.')
+      return
+    }
+
+    setAnalysisStatus('uploading')
+    setAnalysisError(null)
+    setAnalysisResult(null)
+    let storagePath = null
+    try {
+      storagePath = await uploadAnalysisImage(userId, image)
+      setAnalysisStatus('analyzing')
+      const result = await analyzeOutfitImage(storagePath, image.mimeType)
+      setAnalysisResult(result)
+      setSelectedIds((result.matches || []).map((match) => match.clothing_item_id))
+      setAnalysisStatus('complete')
+    } catch (error) {
+      if (storagePath) await removeAnalysisImage(storagePath).catch(() => {})
+      setAnalysisStatus('failed')
+      setAnalysisError(error.message || 'Outfit analysis failed. You can select items manually.')
+    }
   }
 
   const toggleItem = (itemId) => {
@@ -88,7 +128,7 @@ function DocumentOutfitScreen({ onBack }) {
       : [...current, itemId])
   }
 
-  const save = async () => {
+  const save = async (shareToCommunity = false) => {
     setSaveError(null)
     if (!image) {
       setSaveError('Add a photo of your outfit before saving.')
@@ -112,7 +152,22 @@ function DocumentOutfitScreen({ onBack }) {
         notes,
         clothingItemIds: selectedIds,
       })
+      if (shareToCommunity) {
+        try {
+          await createPost({
+            image,
+            title: title.trim() || "Today's fit",
+            description: notes.trim() || 'Shared from my recorded outfit.',
+          })
+        } catch (postError) {
+          Alert.alert('Outfit saved, post not shared', postError.message)
+          onSaved?.({ shared: false })
+          onBack()
+          return
+        }
+      }
       Alert.alert('Outfit saved', 'Your outfit and worn items were documented.')
+      onSaved?.({ shared: shareToCommunity })
       onBack()
     } catch (error) {
       setSaveError(error.message)
@@ -120,6 +175,13 @@ function DocumentOutfitScreen({ onBack }) {
       setSaving(false)
     }
   }
+
+  const shareToday = () => {
+    setShowShareConfirmation(true)
+  }
+
+  const isToday = wornOn === todayKey()
+  const analysisBusy = analysisStatus === 'uploading' || analysisStatus === 'analyzing'
 
   return (
     <SafeAreaView style={styles.container}>
@@ -133,7 +195,7 @@ function DocumentOutfitScreen({ onBack }) {
         </View>
         <Text style={styles.subtitle}>Save what you wore and keep your closet history accurate.</Text>
 
-        <Pressable accessibilityRole="button" disabled={saving} onPress={() => setShowPhotoOptions(true)} style={styles.photoPicker}>
+        <Pressable accessibilityRole="button" disabled={saving || analysisBusy} onPress={() => setShowPhotoOptions(true)} style={styles.photoPicker}>
           {image ? (
             <View style={styles.previewFrame}>
               <Image source={{ uri: image.uri }} style={styles.preview} resizeMode="contain" />
@@ -146,6 +208,18 @@ function DocumentOutfitScreen({ onBack }) {
             </>
           )}
         </Pressable>
+
+        {image ? (
+          <View>
+            <Pressable accessibilityRole="button" disabled={analysisBusy || saving} onPress={analyzeImage} style={styles.analyzeButton}>
+              {analysisBusy ? <ActivityIndicator color="#fff" /> : <Text style={styles.analyzeButtonText}>{analysisStatus === 'complete' ? 'Analyze again' : 'Analyze outfit with AI'}</Text>}
+            </Pressable>
+            {analysisStatus === 'uploading' && <Text style={styles.analysisHint}>Uploading a temporary copy…</Text>}
+            {analysisStatus === 'analyzing' && <Text style={styles.analysisHint}>Looking for matches in your closet…</Text>}
+            {analysisResult && <View style={styles.analysisResult}><Text style={styles.analysisTitle}>AI suggestions ready</Text><Text style={styles.analysisText}>{analysisResult.matches?.length || 0} closet item{analysisResult.matches?.length === 1 ? '' : 's'} preselected. Review the choices below before saving.</Text>{analysisResult.unmatched_garments?.length ? <Text style={styles.analysisText}>{analysisResult.unmatched_garments.length} garment{analysisResult.unmatched_garments.length === 1 ? '' : 's'} could not be matched.</Text> : null}</View>}
+            {!!analysisError && <Text style={styles.errorText}>{analysisError}</Text>}
+          </View>
+        ) : null}
 
         <View style={styles.field}>
           <Text style={styles.label}>Title (optional)</Text>
@@ -196,7 +270,7 @@ function DocumentOutfitScreen({ onBack }) {
                   style={[styles.itemCard, selected && styles.selectedItemCard]}
                 >
                   <View style={styles.itemImage}>
-                    {item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.itemPhoto} resizeMode="cover" /> : <Text style={styles.noPhoto}>No photo</Text>}
+                    {item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.itemPhoto} resizeMode="contain" /> : <Text style={styles.noPhoto}>No photo</Text>}
                     {selected && <View style={styles.selectedBadge}><Text style={styles.selectedBadgeText}>✓</Text></View>}
                   </View>
                   <Text numberOfLines={1} style={styles.itemName}>{item.name || 'Unnamed item'}</Text>
@@ -208,7 +282,12 @@ function DocumentOutfitScreen({ onBack }) {
         ) : null}
 
         {!!saveError && <Text style={styles.errorText}>{saveError}</Text>}
-        <Pressable accessibilityRole="button" disabled={saving || loadingItems} onPress={save} style={[styles.saveButton, (saving || loadingItems) && styles.disabledButton]}>
+        {isToday ? (
+            <Pressable accessibilityRole="button" disabled={saving || loadingItems || analysisBusy} onPress={shareToday} style={[styles.shareButton, (saving || loadingItems || analysisBusy) && styles.disabledButton]}>
+            <Text style={styles.shareButtonText}>Save & share to community</Text>
+          </Pressable>
+        ) : null}
+        <Pressable accessibilityRole="button" disabled={saving || loadingItems || analysisBusy} onPress={save} style={[styles.saveButton, (saving || loadingItems || analysisBusy) && styles.disabledButton]}>
           {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveButtonText}>Save outfit</Text>}
         </Pressable>
       </ScrollView>
@@ -220,6 +299,21 @@ function DocumentOutfitScreen({ onBack }) {
             <Pressable onPress={() => pickImage('camera')} style={styles.photoOption}><Text style={styles.photoOptionText}>Take a photo</Text></Pressable>
             <Pressable onPress={() => pickImage('library')} style={styles.photoOption}><Text style={styles.photoOptionText}>Choose from photo library</Text></Pressable>
             <Pressable onPress={() => setShowPhotoOptions(false)} style={styles.cancelOption}><Text style={styles.cancelText}>Cancel</Text></Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal animationType="fade" onRequestClose={() => setShowShareConfirmation(false)} transparent visible={showShareConfirmation}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.confirmationCard}>
+            <Text style={styles.modalTitle}>Share today's fit?</Text>
+            <Text style={styles.confirmationText}>Your outfit photo and notes will be posted to the community.</Text>
+            <Pressable onPress={() => { setShowShareConfirmation(false); save(true) }} style={styles.confirmShareButton}>
+              <Text style={styles.confirmShareText}>Share to community</Text>
+            </Pressable>
+            <Pressable onPress={() => setShowShareConfirmation(false)} style={styles.cancelOption}>
+              <Text style={styles.cancelText}>Cancel</Text>
+            </Pressable>
           </View>
         </View>
       </Modal>
@@ -241,6 +335,12 @@ const styles = StyleSheet.create({
   preview: { height: '100%', width: '100%' },
   photoTitle: { color: '#7651e8', fontSize: 14, fontWeight: '700', marginTop: 4 },
   photoHint: { color: '#756e7d', fontSize: 11, marginTop: 4 },
+  analyzeButton: { alignItems: 'center', backgroundColor: '#7651e8', borderRadius: 11, marginTop: 12, paddingVertical: 12 },
+  analyzeButtonText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  analysisHint: { color: '#756e7d', fontSize: 11, marginTop: 6, textAlign: 'center' },
+  analysisResult: { backgroundColor: '#f0ebff', borderRadius: 11, marginTop: 10, padding: 12 },
+  analysisTitle: { color: '#7651e8', fontSize: 12, fontWeight: '700' },
+  analysisText: { color: '#756e7d', fontSize: 11, lineHeight: 16, marginTop: 3 },
   field: { marginTop: 15 },
   label: { color: '#19171d', fontSize: 12, fontWeight: '700', marginBottom: 6 },
   input: { backgroundColor: '#fff', borderColor: '#e7e2eb', borderRadius: 10, borderWidth: 1, color: '#19171d', fontSize: 14, paddingHorizontal: 12, paddingVertical: 11 },
@@ -267,10 +367,16 @@ const styles = StyleSheet.create({
   itemMeta: { color: '#756e7d', fontSize: 10, marginTop: 2 },
   errorText: { color: '#c0392b', fontSize: 12, marginTop: 14 },
   saveButton: { alignItems: 'center', backgroundColor: '#7651e8', borderRadius: 11, marginTop: 24, paddingVertical: 13 },
+  shareButton: { alignItems: 'center', borderColor: '#7651e8', borderRadius: 11, borderWidth: 1, marginTop: 12, paddingVertical: 12 },
   disabledButton: { opacity: 0.6 },
   saveButtonText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  shareButtonText: { color: '#7651e8', fontSize: 14, fontWeight: '700' },
   modalBackdrop: { alignItems: 'center', backgroundColor: '#19171d99', flex: 1, justifyContent: 'center', padding: 20 },
   photoModal: { backgroundColor: '#fff', borderRadius: 18, padding: 20, width: '100%' },
+  confirmationCard: { backgroundColor: '#fff', borderRadius: 18, padding: 20, width: '100%' },
+  confirmationText: { color: '#756e7d', fontSize: 13, lineHeight: 19, marginBottom: 6 },
+  confirmShareButton: { alignItems: 'center', backgroundColor: '#7651e8', borderRadius: 11, marginTop: 12, paddingVertical: 12 },
+  confirmShareText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   modalTitle: { color: '#19171d', fontSize: 18, fontWeight: '700', marginBottom: 10 },
   photoOption: { borderBottomColor: '#e7e2eb', borderBottomWidth: 1, paddingVertical: 15 },
   photoOptionText: { color: '#19171d', fontSize: 14 },
