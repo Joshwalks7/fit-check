@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { submitListingReport } from '../services/marketplace.js'
 
 const REPORT_REASONS = [
@@ -88,7 +88,7 @@ function ListingDetailsScreen({ listing, onBack, ownerMode = false, isOwner = fa
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back to marketplace" onPress={onBack} style={styles.backButton}><Text style={styles.backText}>‹ Back</Text></Pressable>
         <Text style={styles.headerTitle}>Listing details</Text>
@@ -137,7 +137,7 @@ function ListingDetailsScreen({ listing, onBack, ownerMode = false, isOwner = fa
       <Modal animationType="slide" onRequestClose={() => setReportOpen(false)} transparent visible={reportOpen}>
         <View style={styles.confirmBackdrop}><View style={styles.reportCard}>{reportSubmitted ? <><Text style={styles.confirmTitle}>Report submitted</Text><Text style={styles.confirmText}>Thanks for helping keep FitCheck safe.</Text><Pressable onPress={() => setReportOpen(false)} style={styles.reportDoneButton}><Text style={styles.reportDoneText}>Done</Text></Pressable></> : <><View style={styles.reportHeader}><Text style={styles.confirmTitle}>Report listing</Text><Pressable onPress={() => setReportOpen(false)}><Text style={styles.closeText}>×</Text></Pressable></View><Text style={styles.confirmText}>Why are you reporting this listing?</Text>{REPORT_REASONS.map(([value, label]) => <Pressable key={value} onPress={() => setReportReason(value)} style={styles.reasonRow}><Text style={styles.radio}>{reportReason === value ? '●' : '○'}</Text><Text style={styles.reasonText}>{label}</Text></Pressable>)}<TextInput editable={!reportSubmitting} maxLength={500} multiline onChangeText={setReportDetails} placeholder="Additional details (optional)" placeholderTextColor="#756e7d" style={styles.reportInput} value={reportDetails} />{reportError ? <Text style={styles.reportError}>{reportError}</Text> : null}<View style={styles.confirmActions}><Pressable disabled={reportSubmitting} onPress={() => setReportOpen(false)} style={styles.cancelAction}><Text style={styles.cancelActionText}>Cancel</Text></Pressable><Pressable disabled={!reportReason || reportSubmitting} onPress={submitReport} style={[styles.confirmDeleteAction, (!reportReason || reportSubmitting) && styles.disabledReportButton]}><Text style={styles.confirmDeleteText}>{reportSubmitting ? 'Submitting…' : 'Submit report'}</Text></Pressable></View></>}</View></View>
       </Modal>
-    </View>
+    </SafeAreaView>
   )
 }
 
