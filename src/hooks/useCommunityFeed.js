@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchCommentPreviews } from '../services/comments.js'
 import { getCurrentUser, getFollowingIds } from '../services/follows.js'
+import { fetchLikes, likePost, unlikePost } from '../services/likes.js'
 import { searchProfiles } from '../services/profile.js'
 import { createPost, deletePost, fetchPosts, updatePost } from '../services/posts.js'
 
@@ -28,6 +29,21 @@ function applyFilters(posts, filters, followingIds) {
   ))
 }
 
+function pickFitOfTheDay(posts) {
+  const start = new Date()
+  start.setHours(0, 0, 0, 0)
+  const end = new Date(start)
+  end.setDate(end.getDate() + 1)
+
+  return posts.reduce((best, post) => {
+    const createdAt = new Date(post.created_at)
+    if (createdAt < start || createdAt >= end || !post.like_count) return best
+    if (!best || post.like_count > best.like_count) return post
+    if (post.like_count === best.like_count && createdAt < new Date(best.created_at)) return post
+    return best
+  }, null)
+}
+
 export function useCommunityFeed({ refreshKey = 0 } = {}) {
   const [posts, setPosts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -44,8 +60,17 @@ export function useCommunityFeed({ refreshKey = 0 } = {}) {
 
   const fetchCommunityPosts = useCallback(async () => {
     const data = await fetchPosts()
-    const previews = await fetchCommentPreviews(data.map((post) => post.id)).catch(() => ({}))
-    return data.map((post) => ({ ...post, comments: previews[post.id] || [] }))
+    const postIds = data.map((post) => post.id)
+    const [previews, likes] = await Promise.all([
+      fetchCommentPreviews(postIds).catch(() => ({})),
+      fetchLikes(postIds).catch(() => ({ counts: {}, likedByMe: new Set() })),
+    ])
+    return data.map((post) => ({
+      ...post,
+      comments: previews[post.id] || [],
+      like_count: likes.counts[post.id] || 0,
+      liked_by_me: likes.likedByMe.has(post.id),
+    }))
   }, [])
 
   const loadPosts = useCallback(async () => {
@@ -154,9 +179,23 @@ export function useCommunityFeed({ refreshKey = 0 } = {}) {
   const savePost = async (fields, editingPost = null) => {
     const saved = editingPost ? await updatePost(editingPost.id, fields) : await createPost(fields)
     setPosts((current) => editingPost
-      ? current.map((post) => post.id === saved.id ? { ...saved, comments: post.comments } : post)
-      : [{ ...saved, comments: [] }, ...current])
+      ? current.map((post) => post.id === saved.id ? { ...post, ...saved } : post)
+      : [{ ...saved, comments: [], like_count: 0, liked_by_me: false }, ...current])
     return saved
+  }
+  const toggleLike = async (post) => {
+    const liked = !post.liked_by_me
+    const setLiked = (value) => setPosts((current) => current.map((item) => (item.id === post.id
+      ? { ...item, liked_by_me: value, like_count: Math.max(0, item.like_count + (value ? 1 : -1)) }
+      : item)))
+
+    setLiked(liked)
+    try {
+      await (liked ? likePost(post.id) : unlikePost(post.id))
+    } catch (err) {
+      setLiked(!liked)
+      throw err
+    }
   }
   const removePost = async (post) => {
     await deletePost(post.id)
@@ -166,6 +205,7 @@ export function useCommunityFeed({ refreshKey = 0 } = {}) {
   return {
     posts,
     visiblePosts,
+    fitOfTheDay: pickFitOfTheDay(posts),
     loading,
     refreshing,
     error,
@@ -184,6 +224,7 @@ export function useCommunityFeed({ refreshKey = 0 } = {}) {
     loadPosts,
     updatePostComments,
     savePost,
+    toggleLike,
     removePost,
   }
 }

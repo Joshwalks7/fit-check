@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native'
 import { fetchTodaysOutfit } from '../services/outfits.js'
+import { colors, createThemedStyles } from '../theme/theme.js'
 
 function todayKey() {
   const date = new Date()
@@ -35,7 +36,7 @@ function TodayFitCard({ onRecordToday, onRecordPast, shared = false, embedded = 
     <View style={[styles.card, embedded && styles.embeddedCard]}>
       <View style={styles.labelRow}><Text style={styles.label}>Today's fit</Text>{shared && <Text style={styles.shared}>Shared</Text>}</View>
       {loading ? (
-        <ActivityIndicator color="#7651e8" style={styles.loader} />
+        <ActivityIndicator color={colors.accent} style={styles.loader} />
       ) : error ? (
         <View>
           <Text style={styles.empty}>We couldn't load today's fit.</Text>
@@ -69,25 +70,25 @@ function TodayFitCard({ onRecordToday, onRecordPast, shared = false, embedded = 
   )
 }
 
-const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderColor: '#e7e2eb', borderRadius: 16, borderWidth: 1, marginHorizontal: 18, marginTop: 22, padding: 16 },
+const styles = createThemedStyles((c) => ({
+  card: { backgroundColor: c.surface, borderColor: c.border, borderRadius: 16, borderWidth: 1, marginHorizontal: 18, marginTop: 22, padding: 16 },
   embeddedCard: { marginHorizontal: 0 },
-  label: { color: '#7651e8', fontSize: 12, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
+  label: { color: c.accent, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
   labelRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  shared: { backgroundColor: '#eee9ff', borderRadius: 99, color: '#7651e8', fontSize: 11, fontWeight: '700', overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4 },
+  shared: { backgroundColor: c.accentSoft, borderRadius: 99, color: c.accent, fontSize: 11, fontWeight: '700', overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4 },
   loader: { marginVertical: 24 },
-  empty: { color: '#19171d', fontSize: 17, fontWeight: '600', marginTop: 14 },
-  prompt: { color: '#756e7d', fontSize: 13, lineHeight: 18, marginTop: 5 },
+  empty: { color: c.text, fontSize: 17, fontWeight: '600', marginTop: 14 },
+  prompt: { color: c.muted, fontSize: 13, lineHeight: 18, marginTop: 5 },
   recordedContent: { flexDirection: 'row', gap: 14, marginTop: 14 },
-  image: { backgroundColor: '#f2eff5', borderColor: '#e7e2eb', borderRadius: 12, borderWidth: 1, height: 110, width: 110 },
+  image: { backgroundColor: c.surfaceAlt, borderColor: c.border, borderRadius: 12, borderWidth: 1, height: 110, width: 110 },
   info: { flex: 1, justifyContent: 'center' },
-  title: { color: '#19171d', fontSize: 17, fontWeight: '600' },
-  items: { color: '#7651e8', fontSize: 12, marginTop: 7 },
-  description: { color: '#756e7d', fontSize: 13, lineHeight: 18, marginTop: 6 },
-  primaryButton: { alignItems: 'center', backgroundColor: '#7651e8', borderRadius: 11, marginTop: 14, paddingVertical: 11 },
-  primaryButtonText: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  secondaryButton: { alignItems: 'center', borderColor: '#e7e2eb', borderRadius: 11, borderWidth: 1, marginTop: 10, paddingVertical: 10 },
-  secondaryButtonText: { color: '#19171d', fontSize: 13, fontWeight: '600' },
-})
+  title: { color: c.text, fontSize: 17, fontWeight: '600' },
+  items: { color: c.accent, fontSize: 12, marginTop: 7 },
+  description: { color: c.muted, fontSize: 13, lineHeight: 18, marginTop: 6 },
+  primaryButton: { alignItems: 'center', backgroundColor: c.accent, borderRadius: 11, marginTop: 14, paddingVertical: 11 },
+  primaryButtonText: { color: c.onAccent, fontSize: 13, fontWeight: '700' },
+  secondaryButton: { alignItems: 'center', borderColor: c.border, borderRadius: 11, borderWidth: 1, marginTop: 10, paddingVertical: 10 },
+  secondaryButtonText: { color: c.text, fontSize: 13, fontWeight: '600' },
+}))
 
 export default TodayFitCard

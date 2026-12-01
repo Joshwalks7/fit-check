@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { deleteMarketplaceListing, fetchMyListings, fetchSavedListings, saveListing, setMarketplaceListingStatus, unsaveListing } from '../services/marketplace.js'
 import EditListingScreen from './EditListingScreen.jsx'
 import ListingDetailsScreen from './ListingDetailsScreen.jsx'
 import ConversationsScreen from './ConversationsScreen.jsx'
+import { colors, createThemedStyles } from '../theme/theme.js'
 
 function labelize(value) {
   return String(value || '').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
@@ -105,7 +106,7 @@ function MyListingsScreen({ onBack, initialTab = 'listings', onOpenConversation 
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl onRefresh={() => loadListings({ refresh: true })} refreshing={refreshing} tintColor="#7651e8" />}>
+      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl onRefresh={() => loadListings({ refresh: true })} refreshing={refreshing} tintColor={colors.accent} />}>
         <View style={styles.header}><Pressable onPress={onBack}><Text style={styles.backText}>‹ Marketplace</Text></Pressable><Text style={styles.title}>My marketplace</Text><View style={styles.headerSpacer} /></View>
         <View style={styles.tabBar}><Pressable onPress={() => setActiveTab('listings')} style={[styles.tab, activeTab === 'listings' && styles.activeTab]}><Text style={[styles.tabText, activeTab === 'listings' && styles.activeTabText]}>My listings</Text></Pressable><Pressable onPress={() => setActiveTab('saved')} style={[styles.tab, activeTab === 'saved' && styles.activeTab]}><Text style={[styles.tabText, activeTab === 'saved' && styles.activeTabText]}>Saved</Text></Pressable><Pressable onPress={() => setActiveTab('messages')} style={[styles.tab, activeTab === 'messages' && styles.activeTab]}><Text style={[styles.tabText, activeTab === 'messages' && styles.activeTabText]}>Messages</Text></Pressable></View>
         {activeTab === 'messages' ? <ConversationsScreen embedded onBack={() => setActiveTab('listings')} onOpenConversation={onOpenConversation} /> : <>
@@ -119,10 +120,10 @@ function MyListingsScreen({ onBack, initialTab = 'listings', onOpenConversation 
   )
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((c) => ({
   headerSpacer: { minWidth: 100 },
-  messagesButton: { minWidth: 100 }, messagesButtonText: { color: '#7651e8', fontSize: 12, fontWeight: '700', textAlign: 'right' },
-  container: { backgroundColor: '#fbfafc', flex: 1 }, content: { padding: 18, paddingBottom: 36 }, header: { alignItems: 'center', flexDirection: 'row', paddingBottom: 12 }, backText: { color: '#7651e8', fontSize: 14, fontWeight: '700', minWidth: 100 }, title: { color: '#19171d', flex: 1, fontSize: 20, fontWeight: '700', textAlign: 'center' }, spacer: { minWidth: 100 }, tabBar: { borderBottomColor: '#e7e2eb', borderBottomWidth: 1, flexDirection: 'row', marginTop: 6 }, tab: { alignItems: 'center', flex: 1, paddingVertical: 12 }, activeTab: { borderBottomColor: '#7651e8', borderBottomWidth: 2 }, tabText: { color: '#756e7d', fontSize: 14, fontWeight: '700' }, activeTabText: { color: '#7651e8' }, subtitle: { color: '#756e7d', fontSize: 13, lineHeight: 19, marginTop: 12 }, row: { alignItems: 'center', backgroundColor: '#fff', borderColor: '#e7e2eb', borderRadius: 15, borderWidth: 1, flexDirection: 'row', gap: 12, marginTop: 12, padding: 10 }, rowImage: { alignItems: 'center', backgroundColor: '#eee9f7', borderRadius: 10, height: 72, justifyContent: 'center', width: 72 }, rowImageText: { color: '#756e7d', fontSize: 11 }, rowContent: { flex: 1 }, rowTitle: { color: '#19171d', fontSize: 15, fontWeight: '700' }, rowMeta: { color: '#756e7d', fontSize: 12, marginTop: 5 }, rowStatus: { color: '#5d3bbd', fontSize: 12, fontWeight: '700', marginTop: 5 }, statusCard: { backgroundColor: '#fff', borderColor: '#e7e2eb', borderRadius: 15, borderWidth: 1, marginTop: 18, padding: 16 }, statusTitle: { color: '#19171d', fontSize: 16, fontWeight: '700' }, message: { color: '#756e7d', fontSize: 13, lineHeight: 20, marginTop: 8 },
-})
+  messagesButton: { minWidth: 100 }, messagesButtonText: { color: c.accent, fontSize: 12, fontWeight: '700', textAlign: 'right' },
+  container: { backgroundColor: c.background, flex: 1 }, content: { padding: 18, paddingBottom: 36 }, header: { alignItems: 'center', flexDirection: 'row', paddingBottom: 12 }, backText: { color: c.accent, fontSize: 14, fontWeight: '700', minWidth: 100 }, title: { color: c.text, flex: 1, fontSize: 20, fontWeight: '700', textAlign: 'center' }, spacer: { minWidth: 100 }, tabBar: { borderBottomColor: c.border, borderBottomWidth: 1, flexDirection: 'row', marginTop: 6 }, tab: { alignItems: 'center', flex: 1, paddingVertical: 12 }, activeTab: { borderBottomColor: c.accent, borderBottomWidth: 2 }, tabText: { color: c.muted, fontSize: 14, fontWeight: '700' }, activeTabText: { color: c.accent }, subtitle: { color: c.muted, fontSize: 13, lineHeight: 19, marginTop: 12 }, row: { alignItems: 'center', backgroundColor: c.surface, borderColor: c.border, borderRadius: 15, borderWidth: 1, flexDirection: 'row', gap: 12, marginTop: 12, padding: 10 }, rowImage: { alignItems: 'center', backgroundColor: c.accentSoft, borderRadius: 10, height: 72, justifyContent: 'center', width: 72 }, rowImageText: { color: c.muted, fontSize: 11 }, rowContent: { flex: 1 }, rowTitle: { color: c.text, fontSize: 15, fontWeight: '700' }, rowMeta: { color: c.muted, fontSize: 12, marginTop: 5 }, rowStatus: { color: c.accentStrong, fontSize: 12, fontWeight: '700', marginTop: 5 }, statusCard: { backgroundColor: c.surface, borderColor: c.border, borderRadius: 15, borderWidth: 1, marginTop: 18, padding: 16 }, statusTitle: { color: c.text, fontSize: 16, fontWeight: '700' }, message: { color: c.muted, fontSize: 13, lineHeight: 20, marginTop: 8 },
+}))
 
 export default MyListingsScreen

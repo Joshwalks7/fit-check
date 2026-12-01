@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native'
 import { fetchClosetItemsWithWearStats } from '../services/closet.js'
+import { colors, createThemedStyles } from '../theme/theme.js'
 
 function compareForgottenItems(first, second) {
   if (first.lastWorn === null && second.lastWorn !== null) return -1
@@ -29,7 +30,7 @@ function ForgottenItemCard({ onWear, onList }) {
     return () => { cancelled = true }
   }, [])
 
-  if (loading) return <View style={styles.card}><ActivityIndicator color="#7651e8" /></View>
+  if (loading) return <View style={styles.card}><ActivityIndicator color={colors.accent} /></View>
 
   if (error) {
     return <View style={styles.card}><Text style={styles.label}>Forgotten item</Text><Text style={styles.empty}>Couldn’t load closet wear history.</Text></View>
@@ -64,24 +65,24 @@ function ForgottenItemCard({ onWear, onList }) {
   )
 }
 
-const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderColor: '#e7e2eb', borderRadius: 16, borderWidth: 1, marginHorizontal: 18, marginTop: 22, padding: 16 },
+const styles = createThemedStyles((c) => ({
+  card: { backgroundColor: c.surface, borderColor: c.border, borderRadius: 16, borderWidth: 1, marginHorizontal: 18, marginTop: 22, padding: 16 },
   cardHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 },
-  label: { color: '#7651e8', fontSize: 12, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
-  days: { backgroundColor: '#eee9ff', borderRadius: 99, color: '#7651e8', fontSize: 11, fontWeight: '700', overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4 },
+  label: { color: c.accent, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
+  days: { backgroundColor: c.accentSoft, borderRadius: 99, color: c.accent, fontSize: 11, fontWeight: '700', overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4 },
   body: { flexDirection: 'row', gap: 14 },
-  photo: { backgroundColor: '#f2eff5', borderColor: '#e7e2eb', borderRadius: 12, borderWidth: 1, height: 72, width: 72 },
-  swatch: { backgroundColor: '#f2eff5', borderColor: '#e7e2eb', borderRadius: 12, borderWidth: 1, height: 72, width: 72 },
+  photo: { backgroundColor: c.surfaceAlt, borderColor: c.border, borderRadius: 12, borderWidth: 1, height: 72, width: 72 },
+  swatch: { backgroundColor: c.surfaceAlt, borderColor: c.border, borderRadius: 12, borderWidth: 1, height: 72, width: 72 },
   info: { flex: 1 },
-  name: { color: '#19171d', fontSize: 16, fontWeight: '600' },
-  meta: { color: '#756e7d', fontSize: 12, marginTop: 3 },
-  nudge: { color: '#19171d', fontSize: 13, lineHeight: 18, marginTop: 8 },
-  empty: { color: '#756e7d', fontSize: 13, lineHeight: 18, marginTop: 10 },
+  name: { color: c.text, fontSize: 16, fontWeight: '600' },
+  meta: { color: c.muted, fontSize: 12, marginTop: 3 },
+  nudge: { color: c.text, fontSize: 13, lineHeight: 18, marginTop: 8 },
+  empty: { color: c.muted, fontSize: 13, lineHeight: 18, marginTop: 10 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 16 },
-  primaryButton: { alignItems: 'center', backgroundColor: '#7651e8', borderRadius: 11, flex: 1, paddingVertical: 10 },
-  primaryButtonText: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  secondaryButton: { alignItems: 'center', borderColor: '#e7e2eb', borderRadius: 11, borderWidth: 1, flex: 1, paddingVertical: 10 },
-  secondaryButtonText: { color: '#19171d', fontSize: 13, fontWeight: '600' },
-})
+  primaryButton: { alignItems: 'center', backgroundColor: c.accent, borderRadius: 11, flex: 1, paddingVertical: 10 },
+  primaryButtonText: { color: c.onAccent, fontSize: 13, fontWeight: '700' },
+  secondaryButton: { alignItems: 'center', borderColor: c.border, borderRadius: 11, borderWidth: 1, flex: 1, paddingVertical: 10 },
+  secondaryButtonText: { color: c.text, fontSize: 13, fontWeight: '600' },
+}))
 
 export default ForgottenItemCard

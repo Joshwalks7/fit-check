@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { updateMarketplaceListing } from '../services/marketplace.js'
+import { colors, createThemedStyles } from '../theme/theme.js'
 
 const CATEGORIES = [['Hats', 'hats'], ['Accessories', 'accessories'], ['Shirts', 'shirts'], ['Pants', 'pants'], ['Shoes', 'shoes'], ['Outerwear', 'outerwear']]
 const CONDITIONS = [['New', 'new'], ['Like new', 'like_new'], ['Good', 'good'], ['Fair', 'fair'], ['Poor', 'poor']]
@@ -52,11 +53,11 @@ function EditListingScreen({ listing, onBack, onSaved }) {
 }
 
 function Field({ label, multiline = false, ...props }) {
-  return <View><Text style={styles.label}>{label}</Text><TextInput {...props} multiline={multiline} numberOfLines={multiline ? 4 : 1} placeholderTextColor="#756e7d" style={[styles.input, multiline && styles.multilineInput]} /></View>
+  return <View><Text style={styles.label}>{label}</Text><TextInput {...props} multiline={multiline} numberOfLines={multiline ? 4 : 1} placeholderTextColor={colors.muted} style={[styles.input, multiline && styles.multilineInput]} /></View>
 }
 
-const styles = StyleSheet.create({
-  container: { backgroundColor: '#fbfafc', flex: 1 }, content: { padding: 18, paddingBottom: 36 }, header: { alignItems: 'center', flexDirection: 'row' }, backText: { color: '#7651e8', fontSize: 14, fontWeight: '700', minWidth: 70 }, headerTitle: { color: '#19171d', flex: 1, fontSize: 20, fontWeight: '700', textAlign: 'center' }, spacer: { minWidth: 70 }, note: { color: '#756e7d', fontSize: 12, lineHeight: 18, marginTop: 14 }, label: { color: '#3e3944', fontSize: 12, fontWeight: '700', marginBottom: 7, marginTop: 15 }, input: { backgroundColor: '#f2eff6', borderRadius: 12, color: '#19171d', fontSize: 14, paddingHorizontal: 13, paddingVertical: 12 }, multilineInput: { minHeight: 92, textAlignVertical: 'top' }, chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, chip: { borderColor: '#e2dce9', borderRadius: 18, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 }, selectedChip: { backgroundColor: '#7651e8', borderColor: '#7651e8' }, chipText: { color: '#756e7d', fontSize: 12, fontWeight: '600' }, selectedChipText: { color: '#fff' }, saveButton: { alignItems: 'center', backgroundColor: '#7651e8', borderRadius: 13, marginTop: 26, paddingVertical: 13 }, saveText: { color: '#fff', fontSize: 13, fontWeight: '800' },
-})
+const styles = createThemedStyles((c) => ({
+  container: { backgroundColor: c.background, flex: 1 }, content: { padding: 18, paddingBottom: 36 }, header: { alignItems: 'center', flexDirection: 'row' }, backText: { color: c.accent, fontSize: 14, fontWeight: '700', minWidth: 70 }, headerTitle: { color: c.text, flex: 1, fontSize: 20, fontWeight: '700', textAlign: 'center' }, spacer: { minWidth: 70 }, note: { color: c.muted, fontSize: 12, lineHeight: 18, marginTop: 14 }, label: { color: c.textSecondary, fontSize: 12, fontWeight: '700', marginBottom: 7, marginTop: 15 }, input: { backgroundColor: c.surfaceAlt, borderRadius: 12, color: c.text, fontSize: 14, paddingHorizontal: 13, paddingVertical: 12 }, multilineInput: { minHeight: 92, textAlignVertical: 'top' }, chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, chip: { borderColor: c.border, borderRadius: 18, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 }, selectedChip: { backgroundColor: c.accent, borderColor: c.accent }, chipText: { color: c.muted, fontSize: 12, fontWeight: '600' }, selectedChipText: { color: c.onAccent }, saveButton: { alignItems: 'center', backgroundColor: c.accent, borderRadius: 13, marginTop: 26, paddingVertical: 13 }, saveText: { color: c.onAccent, fontSize: 13, fontWeight: '800' },
+}))
 
 export default EditListingScreen

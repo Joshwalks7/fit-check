@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { Text, View, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { signInWithEmail, signUpWithEmail, signInWithGoogle } from '../services/auth';
+import { colors, createThemedStyles } from '../theme/theme.js'
 
 export default function LoginScreen({ onLoginSuccess }) {
   const [email, setEmail] = useState('');
@@ -41,7 +42,7 @@ export default function LoginScreen({ onLoginSuccess }) {
         <TextInput
           style={styles.input}
           placeholder="Full Name"
-          placeholderTextColor="#888"
+          placeholderTextColor={colors.muted}
           value={fullName}
           onChangeText={setFullName}
         />
@@ -50,7 +51,7 @@ export default function LoginScreen({ onLoginSuccess }) {
       <TextInput
         style={styles.input}
         placeholder="Email"
-        placeholderTextColor="#888"
+        placeholderTextColor={colors.muted}
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
@@ -60,7 +61,7 @@ export default function LoginScreen({ onLoginSuccess }) {
       <TextInput
         style={styles.input}
         placeholder="Password"
-        placeholderTextColor="#888"
+        placeholderTextColor={colors.muted}
         value={password}
         onChangeText={setPassword}
         secureTextEntry
@@ -68,7 +69,7 @@ export default function LoginScreen({ onLoginSuccess }) {
 
       <TouchableOpacity style={styles.button} onPress={handleSubmit} disabled={loading}>
         {loading ? (
-          <ActivityIndicator color="#fff" />
+          <ActivityIndicator color={colors.white} />
         ) : (
           <Text style={styles.buttonText}>{isSigningUp ? 'Sign Up' : 'Log In'}</Text>
         )}
@@ -95,28 +96,29 @@ export default function LoginScreen({ onLoginSuccess }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((c) => ({
   container: {
     flex: 1,
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: '#fff',
+    backgroundColor: c.surface,
   },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
     marginBottom: 24,
     textAlign: 'center',
-    color: '#333',
+    color: c.text,
   },
   input: {
     height: 50,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: c.border,
     borderRadius: 8,
     paddingHorizontal: 16,
     marginBottom: 16,
-    backgroundColor: '#f9f9f9',
+    backgroundColor: c.surfaceAlt,
+    color: c.text,
     fontSize: 16,
   },
   button: {
@@ -128,7 +130,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   buttonText: {
-    color: '#fff',
+    color: c.white,
     fontSize: 16,
     fontWeight: 'bold',
   },
@@ -140,4 +142,4 @@ const styles = StyleSheet.create({
     color: '#007AFF',
     fontSize: 14,
   },
-});
+}));
