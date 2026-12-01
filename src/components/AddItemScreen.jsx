@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { removeClothingImage, uploadClothingImage } from '../services/clothingImages.js';
-import { Alert, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { colors, createThemedStyles } from '../theme/theme.js'
 
@@ -159,7 +159,7 @@ function AddItemScreen({ onBack }) {
 
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}><Pressable accessibilityRole="button" onPress={onBack}><Text style={styles.back}>‹ Back</Text></Pressable><Text style={styles.title}>Add item</Text><View style={styles.spacer} /></View>
         <Text style={styles.subtitle}>Add a piece to your digital closet.</Text>
@@ -277,7 +277,7 @@ function AddItemScreen({ onBack }) {
           </View>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   )
 }
 

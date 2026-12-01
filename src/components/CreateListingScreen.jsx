@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
+import { Alert, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
 import { createMarketplaceListing, fetchClosetItemsForListing } from '../services/marketplace.js'
 import { colors, createThemedStyles } from '../theme/theme.js'
@@ -82,7 +82,7 @@ function CreateListingScreen({ onBack }) {
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}><Pressable accessibilityRole="button" disabled={saving} onPress={onBack}><Text style={styles.backText}>‹ Back</Text></Pressable><Text style={styles.headerTitle}>Sell something</Text><View style={styles.headerSpacer} /></View>
 
@@ -123,7 +123,7 @@ function CreateListingScreen({ onBack }) {
       <Modal animationType="slide" onRequestClose={() => setShowCloset(false)} transparent visible={showCloset}>
         <View style={styles.modalBackdrop}><View style={styles.closetModal}><View style={styles.modalHeader}><Text style={styles.modalTitle}>Choose closet item</Text><Pressable onPress={() => setShowCloset(false)}><Text style={styles.closeText}>×</Text></Pressable></View>{closetItems.length ? <ScrollView>{closetItems.map((item) => <Pressable key={item.id} onPress={() => selectClosetItem(item)} style={styles.closetItem}><Text style={styles.closetItemName}>{item.name}</Text><Text style={styles.closetItemMeta}>{fieldLabel(item.category)}{item.brand ? ` · ${item.brand}` : ''}{item.size ? ` · ${item.size}` : ''}</Text></Pressable>)}</ScrollView> : <Text style={styles.hint}>Your closet is empty. You can still create a standalone listing.</Text>}</View></View>
       </Modal>
-    </View>
+    </SafeAreaView>
   )
 }
 
