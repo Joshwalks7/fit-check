@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Image, Modal, RefreshControl, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Image, Modal, RefreshControl, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 
 import { fetchClosetItemsWithWearStats } from '../services/closet.js'
+import { colors, createThemedStyles } from '../theme/theme.js'
 
 const categories = ['Hats', 'Accessories', 'Shirts', 'Pants', 'Shoes', 'Outerwear']
 
@@ -80,7 +81,7 @@ function ClosetScreen({ onAddItem }) {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={refreshCloset} tintColor="#7651e8" />}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={refreshCloset} tintColor={colors.accent} />}
       >
         <View style={styles.header}>
           <View>
@@ -97,7 +98,7 @@ function ClosetScreen({ onAddItem }) {
             accessibilityLabel="Search your closet"
             onChangeText={setQuery}
             placeholder="⌕  Search your closet"
-            placeholderTextColor="#756e7d"
+            placeholderTextColor={colors.muted}
             style={styles.searchInput}
             value={query}
           />
@@ -220,54 +221,54 @@ function ItemDetails({ item, onClose }) {
   )
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((c) => ({
   container: { flex: 1 },
   content: { paddingBottom: 24, paddingHorizontal: 18, paddingTop: 22 },
   header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 18 },
-  title: { color: '#19171d', fontSize: 26, fontWeight: '600', letterSpacing: -0.7 },
-  subtitle: { color: '#756e7d', fontSize: 12, marginTop: 5 },
-  addButton: { backgroundColor: '#7651e8', borderRadius: 11, paddingHorizontal: 11, paddingVertical: 10 },
-  addButtonText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  title: { color: c.text, fontSize: 26, fontWeight: '600', letterSpacing: -0.7 },
+  subtitle: { color: c.muted, fontSize: 12, marginTop: 5 },
+  addButton: { backgroundColor: c.accent, borderRadius: 11, paddingHorizontal: 11, paddingVertical: 10 },
+  addButtonText: { color: c.onAccent, fontSize: 12, fontWeight: '700' },
   toolbar: { flexDirection: 'row', gap: 8, marginBottom: 8 },
-  searchInput: { backgroundColor: '#fff', borderColor: '#e7e2eb', borderRadius: 9, borderWidth: 1, color: '#19171d', flex: 1, fontSize: 14, paddingHorizontal: 11, paddingVertical: 9 },
-  filterButton: { backgroundColor: '#eee9ff', borderRadius: 9, justifyContent: 'center', paddingHorizontal: 11 },
-  filterButtonText: { color: '#7651e8', fontSize: 12, fontWeight: '700' },
-  section: { borderBottomColor: '#e7e2eb', borderBottomWidth: 1, paddingVertical: 13 },
+  searchInput: { backgroundColor: c.surface, borderColor: c.border, borderRadius: 9, borderWidth: 1, color: c.text, flex: 1, fontSize: 14, paddingHorizontal: 11, paddingVertical: 9 },
+  filterButton: { backgroundColor: c.accentSoft, borderRadius: 9, justifyContent: 'center', paddingHorizontal: 11 },
+  filterButtonText: { color: c.accent, fontSize: 12, fontWeight: '700' },
+  section: { borderBottomColor: c.border, borderBottomWidth: 1, paddingVertical: 13 },
   sectionHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   sectionTitleRow: { alignItems: 'center', flexDirection: 'row', gap: 7 },
-  chevron: { color: '#756e7d', fontSize: 20, lineHeight: 18, width: 14 },
-  sectionTitle: { color: '#19171d', fontSize: 15, fontWeight: '700' },
-  sectionCount: { color: '#756e7d', fontSize: 11 },
+  chevron: { color: c.muted, fontSize: 20, lineHeight: 18, width: 14 },
+  sectionTitle: { color: c.text, fontSize: 15, fontWeight: '700' },
+  sectionCount: { color: c.muted, fontSize: 11 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingTop: 12 },
   itemCard: { width: '31%' },
-  itemImage: { alignItems: 'center', backgroundColor: '#eee9ff', borderRadius: 11, height: 90, justifyContent: 'center', overflow: 'hidden' },
+  itemImage: { alignItems: 'center', backgroundColor: c.accentSoft, borderRadius: 11, height: 90, justifyContent: 'center', overflow: 'hidden' },
   photo: { width: '100%', height: '100%' },
   refreshButton: { alignSelf: 'flex-start', paddingVertical: 10 },
-  statusCard: { backgroundColor: '#fff', borderRadius: 11, marginVertical: 12, padding: 16 },
-  itemName: { color: '#19171d', fontSize: 11, fontWeight: '700', marginTop: 5 },
-  itemDescription: { color: '#756e7d', fontSize: 10, marginTop: 2 },
-  emptyText: { color: '#756e7d', fontSize: 12, paddingVertical: 8 },
-  modalBackdrop: { alignItems: 'center', backgroundColor: '#19171d99', flex: 1, justifyContent: 'center', padding: 20 },
-  detailCard: { backgroundColor: '#fff', borderRadius: 20, maxHeight: '90%', maxWidth: 380, overflow: 'hidden', width: '100%' },
-  detailImage: { alignItems: 'center', backgroundColor: '#ded3fb', height: 220, justifyContent: 'center', position: 'relative' },
+  statusCard: { backgroundColor: c.surface, borderRadius: 11, marginVertical: 12, padding: 16 },
+  itemName: { color: c.text, fontSize: 11, fontWeight: '700', marginTop: 5 },
+  itemDescription: { color: c.muted, fontSize: 10, marginTop: 2 },
+  emptyText: { color: c.muted, fontSize: 12, paddingVertical: 8 },
+  modalBackdrop: { alignItems: 'center', backgroundColor: c.overlay, flex: 1, justifyContent: 'center', padding: 20 },
+  detailCard: { backgroundColor: c.surface, borderRadius: 20, maxHeight: '90%', maxWidth: 380, overflow: 'hidden', width: '100%' },
+  detailImage: { alignItems: 'center', backgroundColor: c.accentBorder, height: 220, justifyContent: 'center', position: 'relative' },
   closeButton: { alignItems: 'center', backgroundColor: '#ffffffcc', borderRadius: 16, height: 31, justifyContent: 'center', position: 'absolute', right: 11, top: 11, width: 31 },
-  closeText: { color: '#19171d', fontSize: 22, lineHeight: 24 },
+  closeText: { color: c.text, fontSize: 22, lineHeight: 24 },
   detailContent: { padding: 16 },
-  detailTitle: { color: '#19171d', fontSize: 20, fontWeight: '700' },
-  detailDescription: { color: '#756e7d', fontSize: 12, lineHeight: 17, marginTop: 5 },
+  detailTitle: { color: c.text, fontSize: 20, fontWeight: '700' },
+  detailDescription: { color: c.muted, fontSize: 12, lineHeight: 17, marginTop: 5 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 15, marginTop: 18 },
   fact: { width: '42%' },
-  factLabel: { color: '#756e7d', fontSize: 10, marginBottom: 3 },
-  factValue: { color: '#19171d', fontSize: 12, fontWeight: '600' },
-  editButton: { backgroundColor: '#7651e8', borderRadius: 9, marginTop: 19, paddingVertical: 11 },
-  editButtonText: { color: '#fff', fontSize: 12, fontWeight: '700', textAlign: 'center' },
-  filterModal: { backgroundColor: '#fff', borderRadius: 18, maxWidth: 380, padding: 18, width: '100%' },
+  factLabel: { color: c.muted, fontSize: 10, marginBottom: 3 },
+  factValue: { color: c.text, fontSize: 12, fontWeight: '600' },
+  editButton: { backgroundColor: c.accent, borderRadius: 9, marginTop: 19, paddingVertical: 11 },
+  editButtonText: { color: c.onAccent, fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  filterModal: { backgroundColor: c.surface, borderRadius: 18, maxWidth: 380, padding: 18, width: '100%' },
   modalHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  modalTitle: { color: '#19171d', fontSize: 18, fontWeight: '700' },
-  filterOption: { alignItems: 'center', borderBottomColor: '#e7e2eb', borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 13 },
-  filterOptionText: { color: '#19171d', fontSize: 14 },
-  selectedFilter: { color: '#7651e8', fontWeight: '700' },
-  radio: { color: '#7651e8', fontSize: 16 },
-})
+  modalTitle: { color: c.text, fontSize: 18, fontWeight: '700' },
+  filterOption: { alignItems: 'center', borderBottomColor: c.border, borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 13 },
+  filterOptionText: { color: c.text, fontSize: 14 },
+  selectedFilter: { color: c.accent, fontWeight: '700' },
+  radio: { color: c.accent, fontSize: 16 },
+}))
 
 export default ClosetScreen

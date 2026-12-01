@@ -4,6 +4,7 @@ import { deleteMarketplaceListing, fetchMyListings, fetchSavedListings, saveList
 import EditListingScreen from './EditListingScreen.jsx'
 import ListingDetailsScreen from './ListingDetailsScreen.jsx'
 import ConversationsScreen from './ConversationsScreen.jsx'
+import { colors, createThemedStyles } from '../theme/theme.js'
 
 function labelize(value) {
   return String(value || '').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
@@ -104,6 +105,9 @@ function MyListingsScreen({ onBack, initialTab = 'listings', onOpenConversation 
   if (selectedListing) return <ListingDetailsScreen isSaved={selectedListing.isSaved} listing={selectedListing} ownerMode={activeTab === 'listings'} onBack={() => setSelectedListing(null)} onDelete={() => deleteListing(selectedListing)} onEdit={() => setEditingListing(selectedListing)} onStatusChange={(status) => runStatusAction(selectedListing, status)} onToggleSaved={toggleSaved} />
 
   return (
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl onRefresh={() => loadListings({ refresh: true })} refreshing={refreshing} tintColor={colors.accent} />}>
+        <View style={styles.header}><Pressable onPress={onBack}><Text style={styles.backText}>‹ Marketplace</Text></Pressable><Text style={styles.title}>My marketplace</Text><View style={styles.headerSpacer} /></View>
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl onRefresh={() => loadListings({ refresh: true })} refreshing={refreshing} tintColor="#7651e8" />}>
         <View style={styles.header}><Pressable accessibilityRole="button" onPress={onBack} style={styles.headerSide}><Text numberOfLines={1} style={styles.backText}>‹ Marketplace</Text></Pressable><Text numberOfLines={1} style={styles.title}>My marketplace</Text><View style={styles.headerSpacer} /></View>
@@ -119,6 +123,11 @@ function MyListingsScreen({ onBack, initialTab = 'listings', onOpenConversation 
   )
 }
 
+const styles = createThemedStyles((c) => ({
+  headerSpacer: { minWidth: 100 },
+  messagesButton: { minWidth: 100 }, messagesButtonText: { color: c.accent, fontSize: 12, fontWeight: '700', textAlign: 'right' },
+  container: { backgroundColor: c.background, flex: 1 }, content: { padding: 18, paddingBottom: 36 }, header: { alignItems: 'center', flexDirection: 'row', paddingBottom: 12 }, backText: { color: c.accent, fontSize: 14, fontWeight: '700', minWidth: 100 }, title: { color: c.text, flex: 1, fontSize: 20, fontWeight: '700', textAlign: 'center' }, spacer: { minWidth: 100 }, tabBar: { borderBottomColor: c.border, borderBottomWidth: 1, flexDirection: 'row', marginTop: 6 }, tab: { alignItems: 'center', flex: 1, paddingVertical: 12 }, activeTab: { borderBottomColor: c.accent, borderBottomWidth: 2 }, tabText: { color: c.muted, fontSize: 14, fontWeight: '700' }, activeTabText: { color: c.accent }, subtitle: { color: c.muted, fontSize: 13, lineHeight: 19, marginTop: 12 }, row: { alignItems: 'center', backgroundColor: c.surface, borderColor: c.border, borderRadius: 15, borderWidth: 1, flexDirection: 'row', gap: 12, marginTop: 12, padding: 10 }, rowImage: { alignItems: 'center', backgroundColor: c.accentSoft, borderRadius: 10, height: 72, justifyContent: 'center', width: 72 }, rowImageText: { color: c.muted, fontSize: 11 }, rowContent: { flex: 1 }, rowTitle: { color: c.text, fontSize: 15, fontWeight: '700' }, rowMeta: { color: c.muted, fontSize: 12, marginTop: 5 }, rowStatus: { color: c.accentStrong, fontSize: 12, fontWeight: '700', marginTop: 5 }, statusCard: { backgroundColor: c.surface, borderColor: c.border, borderRadius: 15, borderWidth: 1, marginTop: 18, padding: 16 }, statusTitle: { color: c.text, fontSize: 16, fontWeight: '700' }, message: { color: c.muted, fontSize: 13, lineHeight: 20, marginTop: 8 },
+}))
 const styles = StyleSheet.create({
   headerSpacer: { width: 92 },
   messagesButton: { minWidth: 100 }, messagesButtonText: { color: '#7651e8', fontSize: 12, fontWeight: '700', textAlign: 'right' },
