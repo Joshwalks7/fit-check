@@ -496,6 +496,8 @@ Implementation status: chat tables, participant/message/listing-context RLS, con
 
 Chat foundation status: added the secure `create_listing_conversation` database function and `src/services/chat.js` for conversation creation, inbox loading, message loading, sending, and read-state updates. The function has been applied by the user. The first UI slice is now implemented: active listing details can start an inquiry with a default “Is this available?” message, My Marketplace contains a third Messages tab alongside My listings and Saved, and inbox rows open a listing-context chat screen. Realtime delivery and two-account authorization tests remain outstanding; the current chat view supports manual pull-to-refresh.
 
+Community chat shell status: implemented a reusable Community-side chat panel without modifying community post cards or post data. On desktop it occupies a collapsible right-side rail; on mobile it opens as a right drawer through a Messages button or horizontal swipe gesture. The panel now includes a New chat picker for mutual follows and uses the secure direct-conversation RPC described in `supabase/create_direct_conversation.sql`. The SQL still needs to be applied in Supabase before the new-chat flow can run. Post-author messaging and community-post context remain deferred until the separate community like work is integrated.
+
 #### Chat verification checklist
 
 Use two real authenticated test accounts: a buyer and a seller.

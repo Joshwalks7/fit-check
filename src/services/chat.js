@@ -19,6 +19,28 @@ export async function startListingConversation(listingId, initialMessage = 'Is t
   return data
 }
 
+export async function searchMutualProfiles(query) {
+  await requireUser()
+  const { data, error } = await supabase.rpc('search_mutual_follow_profiles', {
+    p_query: query.trim(),
+  })
+
+  if (error) throw error
+  return data || []
+}
+
+export async function startDirectConversation(recipientId, initialMessage = null) {
+  await requireUser()
+
+  const { data, error } = await supabase.rpc('create_direct_conversation', {
+    p_recipient_id: recipientId,
+    p_initial_message: initialMessage,
+  })
+
+  if (error) throw error
+  return data
+}
+
 export async function fetchConversations() {
   const user = await requireUser()
   const { data: memberships, error: membershipError } = await supabase
