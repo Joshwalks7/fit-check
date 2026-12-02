@@ -1,16 +1,31 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
+import { Pressable, View } from 'react-native'
+import { colors, createThemedStyles } from '../theme/theme.js'
 
-const tabs = ['Home', 'Closet', 'Marketplace', 'Community', 'Profile']
+const tabs = [
+  { name: 'Home', icon: 'home-outline', activeIcon: 'home' },
+  { name: 'Closet', icon: 'shirt-outline', activeIcon: 'shirt' },
+  { name: 'Marketplace', icon: 'storefront-outline', activeIcon: 'storefront' },
+  { name: 'Community', icon: 'people-outline', activeIcon: 'people' },
+  { name: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
+]
 
 function BottomNav({ activeTab, onChange }) {
   return (
     <View style={styles.footer}>
-      {tabs.map((tab) => {
-        const isActive = tab === activeTab
+      {tabs.map(({ name, icon, activeIcon }) => {
+        const isActive = name === activeTab
 
         return (
-          <Pressable key={tab} accessibilityRole="button" onPress={() => onChange(tab)} style={styles.tab}>
-            <Text style={[styles.tabLabel, isActive && styles.activeLabel]}>{tab}</Text>
+          <Pressable
+            key={name}
+            accessibilityLabel={name}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isActive }}
+            onPress={() => onChange(name)}
+            style={styles.tab}
+          >
+            <Ionicons color={isActive ? colors.accent : colors.muted} name={isActive ? activeIcon : icon} size={26} />
           </Pressable>
         )
       })}
@@ -18,9 +33,9 @@ function BottomNav({ activeTab, onChange }) {
   )
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((c) => ({
   footer: {
-    borderTopColor: '#e7e2eb',
+    borderTopColor: c.border,
     borderTopWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-around',
@@ -29,17 +44,10 @@ const styles = StyleSheet.create({
   },
   tab: {
     alignItems: 'center',
-    minWidth: 60,
+    flex: 1,
+    minWidth: 0,
     paddingVertical: 6,
   },
-  tabLabel: {
-    color: '#756e7d',
-    fontSize: 12,
-  },
-  activeLabel: {
-    color: '#7651e8',
-    fontWeight: '700',
-  },
-})
+}))
 
 export default BottomNav

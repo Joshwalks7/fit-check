@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from 'react-native'
 import { addComment, deleteComment, fetchComments, updateComment } from '../services/comments.js'
 import { getCurrentUser } from '../services/follows.js'
+import { colors, createThemedStyles } from '../theme/theme.js'
 
 const MAX_LENGTH = 500
 
@@ -122,12 +123,12 @@ function CommentSection({ postId, onCommentsChange, onOpenProfile }) {
       <Text style={styles.heading}>Comments{comments.length ? ` (${comments.length})` : ''}</Text>
 
       {loading ? (
-        <ActivityIndicator color="#7651e8" style={styles.loader} />
+        <ActivityIndicator color={colors.accent} style={styles.loader} />
       ) : !comments.length ? (
         <Text style={styles.emptyText}>No comments yet. Start the conversation!</Text>
       ) : (
         comments.map((comment) => {
-          const canOpenProfile = !!onOpenProfile && !!comment.user_id && comment.user_id !== currentUserId
+          const canOpenProfile = !!onOpenProfile && !!comment.user_id
           const openProfile = () => onOpenProfile({ id: comment.user_id, full_name: comment.author_name, avatar_url: comment.avatar_url })
           return (
           <View key={comment.id} style={styles.comment}>
@@ -180,7 +181,7 @@ function CommentSection({ postId, onCommentsChange, onOpenProfile }) {
                       onPress={saveEdit}
                       style={[styles.saveButton, (!editBody.trim() || saving) && styles.disabled]}
                     >
-                      {saving ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.saveText}>Save</Text>}
+                      {saving ? <ActivityIndicator color={colors.onAccent} size="small" /> : <Text style={styles.saveText}>Save</Text>}
                     </Pressable>
                   </View>
                 </View>
@@ -205,7 +206,7 @@ function CommentSection({ postId, onCommentsChange, onOpenProfile }) {
           multiline
           onChangeText={setBody}
           placeholder="Add a comment"
-          placeholderTextColor="#756e7d"
+          placeholderTextColor={colors.muted}
           style={styles.input}
           value={body}
         />
@@ -215,39 +216,39 @@ function CommentSection({ postId, onCommentsChange, onOpenProfile }) {
           onPress={submit}
           style={[styles.sendButton, (!body.trim() || submitting) && styles.disabled]}
         >
-          {submitting ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.sendText}>Post</Text>}
+          {submitting ? <ActivityIndicator color={colors.onAccent} size="small" /> : <Text style={styles.sendText}>Post</Text>}
         </Pressable>
       </View>
     </View>
   )
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((c) => ({
   container: { marginTop: 14 },
-  heading: { color: '#19171d', fontSize: 14, fontWeight: '700', marginBottom: 8 },
+  heading: { color: c.text, fontSize: 14, fontWeight: '700', marginBottom: 8 },
   loader: { marginVertical: 12 },
-  emptyText: { color: '#756e7d', fontSize: 12, marginBottom: 8 },
+  emptyText: { color: c.muted, fontSize: 12, marginBottom: 8 },
   comment: { flexDirection: 'row', gap: 8, paddingVertical: 7 },
   avatar: { alignItems: 'center', backgroundColor: '#f7c2a1', borderRadius: 14, height: 28, justifyContent: 'center', width: 28 },
   avatarText: { color: '#4a2a20', fontSize: 10, fontWeight: '700' },
   commentContent: { flex: 1 },
   commentMeta: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   authorNameTarget: { flexShrink: 1 },
-  authorName: { color: '#19171d', flexShrink: 1, fontSize: 12, fontWeight: '700' },
-  timestamp: { color: '#756e7d', fontSize: 10 },
-  deleteText: { color: '#c0392b', fontSize: 10, fontWeight: '600' },
-  body: { color: '#19171d', fontSize: 13, lineHeight: 18, marginTop: 2 },
+  authorName: { color: c.text, flexShrink: 1, fontSize: 12, fontWeight: '700' },
+  timestamp: { color: c.muted, fontSize: 10 },
+  deleteText: { color: c.danger, fontSize: 10, fontWeight: '600' },
+  body: { color: c.text, fontSize: 13, lineHeight: 18, marginTop: 2 },
   editInput: { flex: 0, fontSize: 13, marginTop: 4 },
   editActions: { alignItems: 'center', flexDirection: 'row', gap: 12, justifyContent: 'flex-end', marginTop: 6 },
-  cancelText: { color: '#756e7d', fontSize: 12, fontWeight: '700' },
-  saveButton: { alignItems: 'center', backgroundColor: '#7651e8', borderRadius: 8, justifyContent: 'center', minHeight: 28, minWidth: 52, paddingHorizontal: 10 },
-  saveText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  errorText: { color: '#c0392b', fontSize: 12, marginTop: 8 },
+  cancelText: { color: c.muted, fontSize: 12, fontWeight: '700' },
+  saveButton: { alignItems: 'center', backgroundColor: c.accent, borderRadius: 8, justifyContent: 'center', minHeight: 28, minWidth: 52, paddingHorizontal: 10 },
+  saveText: { color: c.onAccent, fontSize: 12, fontWeight: '700' },
+  errorText: { color: c.danger, fontSize: 12, marginTop: 8 },
   inputRow: { alignItems: 'flex-end', flexDirection: 'row', gap: 8, marginTop: 10 },
-  input: { backgroundColor: '#fff', borderColor: '#e7e2eb', borderRadius: 9, borderWidth: 1, color: '#19171d', flex: 1, fontSize: 14, maxHeight: 100, paddingHorizontal: 11, paddingVertical: 9 },
-  sendButton: { alignItems: 'center', backgroundColor: '#7651e8', borderRadius: 9, justifyContent: 'center', minHeight: 38, minWidth: 60, paddingHorizontal: 12 },
-  sendText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  input: { backgroundColor: c.surface, borderColor: c.border, borderRadius: 9, borderWidth: 1, color: c.text, flex: 1, fontSize: 14, maxHeight: 100, paddingHorizontal: 11, paddingVertical: 9 },
+  sendButton: { alignItems: 'center', backgroundColor: c.accent, borderRadius: 9, justifyContent: 'center', minHeight: 38, minWidth: 60, paddingHorizontal: 12 },
+  sendText: { color: c.onAccent, fontSize: 13, fontWeight: '700' },
   disabled: { opacity: 0.6 },
-})
+}))
 
 export default CommentSection

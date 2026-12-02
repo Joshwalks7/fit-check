@@ -1,6 +1,7 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, Alert } from 'react-native';
+import { TouchableOpacity, Text, Alert } from 'react-native';
 import { signOutUser } from '../services/auth';
+import { createThemedStyles } from '../theme/theme.js'
 
 export default function SignOutButton() {
   const handleSignOut = async () => {
@@ -20,7 +21,7 @@ export default function SignOutButton() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((c) => ({
   button: {
     backgroundColor: '#ff3b30',
     padding: 12,
@@ -29,8 +30,8 @@ const styles = StyleSheet.create({
     margin: 16,
   },
   buttonText: {
-    color: '#fff',
+    color: c.white,
     fontWeight: 'bold',
     fontSize: 16,
   },
-});
+}));

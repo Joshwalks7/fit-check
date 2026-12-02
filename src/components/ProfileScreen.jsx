@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, Text, View } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
+import { Ionicons } from '@expo/vector-icons'
 import { uploadAvatar } from '../services/profile.js'
 import { fetchPostsByUser } from '../services/posts.js'
 import { followUser, getFollowerCount, getFollowingCount, isFollowing, unfollowUser } from '../services/follows.js'
+import { getPostsFollowersOnly } from '../services/settings.js'
 import SignOutButton from './SignOutButton.jsx';
 import CommentSection from './CommentSection.jsx'
+import SettingsModal from './SettingsModal.jsx'
+import { colors, createThemedStyles } from '../theme/theme.js'
 
 function formatTimestamp(value) {
   const date = new Date(value)
@@ -23,7 +27,7 @@ function initials(name = '') {
   return name.split(/[\s@]/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('')
 }
 
-function ProfileScreen({ user, profile, setProfile, isPublic = false, onBack }) {
+function ProfileScreen({ user, profile, setProfile, isPublic = false, onBack, onOpenProfile }) {
   const [posts, setPosts] = useState([])
   const [selectedPost, setSelectedPost] = useState(null)
   const [postsLoading, setPostsLoading] = useState(true)
@@ -34,13 +38,26 @@ function ProfileScreen({ user, profile, setProfile, isPublic = false, onBack }) 
   const [following, setFollowing] = useState(false)
   const [followLoading, setFollowLoading] = useState(false)
   const [followError, setFollowError] = useState(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [postsFollowersOnly, setPostsFollowersOnly] = useState(false)
+
+  // Re-fetch when the follow state changes: following a followers-only
+  // account unlocks its posts (enforced by RLS on community_post).
+  useEffect(() => {
+    let cancelled = false
+    fetchPostsByUser(user.id)
+      .then((data) => { if (!cancelled) setPosts(data) })
+      .catch((error) => Alert.alert('Could not load posts', error.message))
+      .finally(() => { if (!cancelled) setPostsLoading(false) })
+    return () => { cancelled = true }
+  }, [user.id, following])
 
   useEffect(() => {
-    fetchPostsByUser(user.id)
-      .then(setPosts)
-      .catch((error) => Alert.alert('Could not load posts', error.message))
-      .finally(() => setPostsLoading(false))
-  }, [user.id])
+    if (!isPublic) return
+    getPostsFollowersOnly(user.id)
+      .then(setPostsFollowersOnly)
+      .catch(() => setPostsFollowersOnly(false))
+  }, [isPublic, user.id])
 
   useEffect(() => {
     Promise.all([getFollowerCount(user.id), getFollowingCount(user.id)])
@@ -125,14 +142,18 @@ function ProfileScreen({ user, profile, setProfile, isPublic = false, onBack }) 
 
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={[styles.titleRow, !onBack && styles.titleRowCentered]}>
+      <View style={[styles.titleRow, !onBack && isPublic && styles.titleRowCentered]}>
         {onBack ? (
           <Pressable accessibilityLabel="Back to community" accessibilityRole="button" onPress={onBack} style={styles.backButton}>
             <Text style={styles.backText}>‹ Back</Text>
           </Pressable>
         ) : <View style={styles.backButtonSpacer} />}
         <Text style={styles.title}>Profile</Text>
-        <View style={styles.backButtonSpacer} />
+        {isPublic ? <View style={styles.backButtonSpacer} /> : (
+          <Pressable accessibilityLabel="Open settings" accessibilityRole="button" hitSlop={8} onPress={() => setSettingsOpen(true)} style={styles.settingsButton}>
+            <Ionicons color={colors.text} name="settings-outline" size={24} />
+          </Pressable>
+        )}
       </View>
       {isPublic ? (
         avatarContent
@@ -141,7 +162,7 @@ function ProfileScreen({ user, profile, setProfile, isPublic = false, onBack }) 
           {avatarContent}
         </Pressable>
       )}
-      {!isPublic && uploading && <ActivityIndicator style={styles.uploadIndicator} color="#7651e8" />}
+      {!isPublic && uploading && <ActivityIndicator style={styles.uploadIndicator} color={colors.accent} />}
       <Text style={styles.name}>{displayName}</Text>
       {!isPublic && <Text style={styles.email}>{user.email}</Text>}
       {!isPublic && <Text style={styles.hint}>Tap your picture to change it</Text>}
@@ -164,7 +185,7 @@ function ProfileScreen({ user, profile, setProfile, isPublic = false, onBack }) 
             style={[styles.followButton, following && styles.followingButton]}
           >
             {followLoading ? (
-              <ActivityIndicator color={following ? '#7651e8' : '#fff'} size="small" />
+              <ActivityIndicator color={following ? colors.accent : colors.onAccent} size="small" />
             ) : (
               <Text style={[styles.followButtonText, following && styles.followingButtonText]}>
                 {following ? 'Following' : 'Follow'}
@@ -177,7 +198,7 @@ function ProfileScreen({ user, profile, setProfile, isPublic = false, onBack }) 
       <View style={styles.postsSection}>
         <Text style={styles.postsTitle}>{isPublic ? `${displayName}'s posts` : 'Your posts'}</Text>
         {postsLoading ? (
-          <ActivityIndicator color="#7651e8" style={styles.postsLoader} />
+          <ActivityIndicator color={colors.accent} style={styles.postsLoader} />
         ) : posts.length ? (
           <View style={styles.postsGrid}>
             {posts.map((post) => (
@@ -199,10 +220,15 @@ function ProfileScreen({ user, profile, setProfile, isPublic = false, onBack }) 
             ))}
           </View>
         ) : (
-          <Text style={styles.emptyPosts}>{isPublic ? `${displayName} hasn't shared any posts yet.` : "You haven't shared any posts yet."}</Text>
+          <Text style={styles.emptyPosts}>
+            {isPublic && postsFollowersOnly && !following
+              ? `${displayName} only shares posts with followers. Follow them to see their posts.`
+              : isPublic ? `${displayName} hasn't shared any posts yet.` : "You haven't shared any posts yet."}
+          </Text>
         )}
         {!isPublic && <SignOutButton />}
       </View>
+      {!isPublic && settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} user={user} />}
       <Modal
         animationType="slide"
         onRequestClose={() => setSelectedPost(null)}
@@ -234,7 +260,7 @@ function ProfileScreen({ user, profile, setProfile, isPublic = false, onBack }) 
               <View style={styles.detailBody}>
                 <Text style={styles.detailTitle}>{selectedPost?.title}</Text>
                 {!!selectedPost?.description && <Text style={styles.detailDescription}>{selectedPost.description}</Text>}
-                {selectedPost && <CommentSection postId={selectedPost.id} />}
+                {selectedPost && <CommentSection onOpenProfile={onOpenProfile && ((target) => { setSelectedPost(null); onOpenProfile(target) })} postId={selectedPost.id} />}
               </View>
             </ScrollView>
           </View>
@@ -244,13 +270,13 @@ function ProfileScreen({ user, profile, setProfile, isPublic = false, onBack }) 
   )
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((c) => ({
   container: {
     alignItems: 'center',
     padding: 24,
   },
   title: {
-    color: '#292331',
+    color: c.text,
     fontSize: 24,
     fontWeight: '700',
     marginBottom: 28,
@@ -270,8 +296,13 @@ const styles = StyleSheet.create({
   backButtonSpacer: {
     minWidth: 56,
   },
+  settingsButton: {
+    alignItems: 'flex-end',
+    marginBottom: 28,
+    minWidth: 56,
+  },
   backText: {
-    color: '#7651e8',
+    color: c.accent,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -282,30 +313,30 @@ const styles = StyleSheet.create({
   },
   avatarPlaceholder: {
     alignItems: 'center',
-    backgroundColor: '#e7e2eb',
+    backgroundColor: c.border,
     borderRadius: 64,
     height: 128,
     justifyContent: 'center',
     width: 128,
   },
   placeholderText: {
-    color: '#756e7d',
+    color: c.muted,
   },
   uploadIndicator: {
     marginTop: 12,
   },
   name: {
-    color: '#292331',
+    color: c.text,
     fontSize: 22,
     fontWeight: '700',
     marginTop: 20,
   },
   email: {
-    color: '#756e7d',
+    color: c.muted,
     marginTop: 6,
   },
   hint: {
-    color: '#756e7d',
+    color: c.muted,
     fontSize: 12,
     marginTop: 18,
   },
@@ -320,7 +351,7 @@ const styles = StyleSheet.create({
   },
   followButton: {
     alignItems: 'center',
-    backgroundColor: '#7651e8',
+    backgroundColor: c.accent,
     borderRadius: 9,
     justifyContent: 'center',
     minWidth: 140,
@@ -328,20 +359,20 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   followingButton: {
-    backgroundColor: '#eee9ff',
-    borderColor: '#d8cdfb',
+    backgroundColor: c.accentSoft,
+    borderColor: c.accentBorder,
     borderWidth: 1,
   },
   followButtonText: {
-    color: '#fff',
+    color: c.onAccent,
     fontSize: 13,
     fontWeight: '700',
   },
   followingButtonText: {
-    color: '#7651e8',
+    color: c.accent,
   },
   followError: {
-    color: '#c0392b',
+    color: c.danger,
     fontSize: 12,
     marginTop: 8,
     textAlign: 'center',
@@ -350,12 +381,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   statValue: {
-    color: '#292331',
+    color: c.text,
     fontSize: 18,
     fontWeight: '700',
   },
   statLabel: {
-    color: '#756e7d',
+    color: c.muted,
     fontSize: 11,
     marginTop: 3,
   },
@@ -364,7 +395,7 @@ const styles = StyleSheet.create({
     marginTop: 28,
   },
   postsTitle: {
-    color: '#292331',
+    color: c.text,
     fontSize: 16,
     fontWeight: '700',
     marginBottom: 12,
@@ -385,35 +416,35 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   postImage: {
-    backgroundColor: '#e7e2eb',
+    backgroundColor: c.border,
     height: '100%',
     width: '100%',
   },
   textPostTile: {
     alignItems: 'center',
-    backgroundColor: '#eee9ff',
+    backgroundColor: c.accentSoft,
     flex: 1,
     justifyContent: 'center',
     padding: 10,
   },
   textPostTitle: {
-    color: '#7651e8',
+    color: c.accent,
     fontSize: 12,
     fontWeight: '700',
     textAlign: 'center',
   },
   emptyPosts: {
-    color: '#756e7d',
+    color: c.muted,
     fontSize: 12,
     paddingVertical: 12,
   },
   modalBackdrop: {
-    backgroundColor: '#19171d99',
+    backgroundColor: c.overlay,
     flex: 1,
     justifyContent: 'flex-end',
   },
   postModal: {
-    backgroundColor: '#fbfafc',
+    backgroundColor: c.background,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     maxHeight: '92%',
@@ -448,12 +479,12 @@ const styles = StyleSheet.create({
     marginLeft: 9,
   },
   postAuthorName: {
-    color: '#19171d',
+    color: c.text,
     fontSize: 13,
     fontWeight: '700',
   },
   postTimestamp: {
-    color: '#756e7d',
+    color: c.muted,
     fontSize: 11,
     marginTop: 2,
   },
@@ -461,12 +492,12 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   closeText: {
-    color: '#756e7d',
+    color: c.muted,
     fontSize: 28,
     lineHeight: 28,
   },
   detailImage: {
-    backgroundColor: '#e7e2eb',
+    backgroundColor: c.border,
     height: 360,
     width: '100%',
   },
@@ -474,16 +505,16 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   detailTitle: {
-    color: '#19171d',
+    color: c.text,
     fontSize: 19,
     fontWeight: '700',
   },
   detailDescription: {
-    color: '#19171d',
+    color: c.text,
     fontSize: 14,
     lineHeight: 20,
     marginTop: 7,
   },
-})
+}))
 
 export default ProfileScreen

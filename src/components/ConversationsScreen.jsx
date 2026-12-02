@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, SafeAreaView, ScrollView, Text, View } from 'react-native'
 import { fetchConversations } from '../services/chat.js'
+import { colors, createThemedStyles } from '../theme/theme.js'
 
 function formatPrice(price) {
   return Number(price) === 0 ? 'Free' : `$${Number(price || 0).toFixed(2)}`
@@ -42,9 +43,9 @@ function ConversationsScreen({ onBack, onOpenConversation, embedded = false }) {
   }, [])
 
   return (
-    <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl onRefresh={() => loadConversations({ refresh: true })} refreshing={refreshing} tintColor="#7651e8" />}>
-        {!embedded ? <View style={styles.header}><Pressable onPress={onBack}><Text style={styles.backText}>‹ My marketplace</Text></Pressable><Text style={styles.title}>Messages</Text><View style={styles.spacer} /></View> : null}
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl onRefresh={() => loadConversations({ refresh: true })} refreshing={refreshing} tintColor={colors.accent} />}>
+        {!embedded ? <View style={styles.header}><Pressable accessibilityRole="button" onPress={onBack} style={styles.headerSide}><Text numberOfLines={1} style={styles.backText}>‹ My marketplace</Text></Pressable><Text numberOfLines={1} style={styles.title}>Messages</Text><View style={styles.spacer} /></View> : null}
         <Text style={styles.subtitle}>Your conversations and marketplace inquiries.</Text>
         {loading ? <Text style={styles.message}>Loading messages…</Text> : null}
         {error ? <View style={styles.statusCard}><Text style={styles.statusTitle}>Messages unavailable</Text><Text style={styles.message}>{error}</Text></View> : null}
@@ -56,12 +57,12 @@ function ConversationsScreen({ onBack, onOpenConversation, embedded = false }) {
           return <Pressable key={conversation.conversation_id} onPress={() => onOpenConversation(conversation.conversation_id, conversation)} style={styles.conversationRow}><View style={styles.avatar}><Text style={styles.avatarText}>{participant.slice(0, 1).toUpperCase()}</Text></View><View style={styles.rowContent}><View style={styles.rowHeader}><Text numberOfLines={1} style={[styles.participant, conversation.unread && styles.unreadText]}>{participant}</Text><Text style={styles.date}>{formatDate(conversation.last_message_at || conversation.updated_at)}</Text></View><Text numberOfLines={1} style={styles.listingTitle}>{title}{conversation.context ? ` · ${formatPrice(conversation.context.listing_price_snapshot)}` : ''}</Text><Text numberOfLines={1} style={[styles.preview, conversation.unread && styles.unreadText]}>{latest}</Text></View>{conversation.unread ? <View style={styles.unreadDot} /> : null}</Pressable>
         }) : null}
       </ScrollView>
-    </View>
+    </SafeAreaView>
   )
 }
 
-const styles = StyleSheet.create({
-  container: { backgroundColor: '#fbfafc', flex: 1 }, content: { padding: 18, paddingBottom: 36 }, header: { alignItems: 'center', flexDirection: 'row', paddingBottom: 12 }, backText: { color: '#7651e8', fontSize: 14, fontWeight: '700', minWidth: 110 }, title: { color: '#19171d', flex: 1, fontSize: 20, fontWeight: '700', textAlign: 'center' }, spacer: { minWidth: 110 }, subtitle: { color: '#756e7d', fontSize: 13, lineHeight: 19 }, conversationRow: { alignItems: 'center', backgroundColor: '#fff', borderColor: '#e7e2eb', borderRadius: 15, borderWidth: 1, flexDirection: 'row', gap: 12, marginTop: 12, padding: 12 }, avatar: { alignItems: 'center', backgroundColor: '#ded4fa', borderRadius: 23, height: 46, justifyContent: 'center', width: 46 }, avatarText: { color: '#5d3bbd', fontSize: 18, fontWeight: '800' }, rowContent: { flex: 1 }, rowHeader: { alignItems: 'center', flexDirection: 'row', gap: 8 }, participant: { color: '#19171d', flex: 1, fontSize: 14, fontWeight: '700' }, date: { color: '#756e7d', fontSize: 10 }, listingTitle: { color: '#5d3bbd', fontSize: 12, marginTop: 5 }, preview: { color: '#756e7d', fontSize: 12, marginTop: 5 }, unreadText: { color: '#19171d', fontWeight: '800' }, unreadDot: { backgroundColor: '#7651e8', borderRadius: 5, height: 10, width: 10 }, statusCard: { backgroundColor: '#fff', borderColor: '#e7e2eb', borderRadius: 15, borderWidth: 1, marginTop: 18, padding: 16 }, statusTitle: { color: '#19171d', fontSize: 16, fontWeight: '700' }, message: { color: '#756e7d', fontSize: 13, lineHeight: 20, marginTop: 8 },
-})
+const styles = createThemedStyles((c) => ({
+  container: { backgroundColor: c.background, flex: 1 }, content: { padding: 18, paddingBottom: 36 }, header: { alignItems: 'center', flexDirection: 'row', paddingBottom: 12 }, headerSide: { width: 100 }, backText: { color: c.accent, fontSize: 14, fontWeight: '700' }, title: { color: c.text, flex: 1, fontSize: 20, fontWeight: '700', textAlign: 'center' }, spacer: { width: 100 }, subtitle: { color: c.muted, fontSize: 13, lineHeight: 19 }, conversationRow: { alignItems: 'center', backgroundColor: c.surface, borderColor: c.border, borderRadius: 15, borderWidth: 1, flexDirection: 'row', gap: 12, marginTop: 12, padding: 12 }, avatar: { alignItems: 'center', backgroundColor: c.accentBorder, borderRadius: 23, height: 46, justifyContent: 'center', width: 46 }, avatarText: { color: c.accentStrong, fontSize: 18, fontWeight: '800' }, rowContent: { flex: 1 }, rowHeader: { alignItems: 'center', flexDirection: 'row', gap: 8 }, participant: { color: c.text, flex: 1, fontSize: 14, fontWeight: '700' }, date: { color: c.muted, fontSize: 10 }, listingTitle: { color: c.accentStrong, fontSize: 12, marginTop: 5 }, preview: { color: c.muted, fontSize: 12, marginTop: 5 }, unreadText: { color: c.text, fontWeight: '800' }, unreadDot: { backgroundColor: c.accent, borderRadius: 5, height: 10, width: 10 }, statusCard: { backgroundColor: c.surface, borderColor: c.border, borderRadius: 15, borderWidth: 1, marginTop: 18, padding: 16 }, statusTitle: { color: c.text, fontSize: 16, fontWeight: '700' }, message: { color: c.muted, fontSize: 13, lineHeight: 20, marginTop: 8 },
+}))
 
 export default ConversationsScreen

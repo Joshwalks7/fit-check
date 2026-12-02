@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Image, StyleSheet, Text, View } from 'react-native'
+import { Image, Text, View } from 'react-native'
+import { createThemedStyles } from '../theme/theme.js'
 
 function initials(name = '') {
   return name
@@ -56,15 +57,15 @@ function HomeHeader({ user, profile, children }) {
   )
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((c) => ({
   container: { paddingHorizontal: 18, paddingTop: 22 },
   header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 18 },
-  title: { color: '#19171d', fontSize: 26, fontWeight: '600', letterSpacing: -0.7 },
+  title: { color: c.text, fontSize: 26, fontWeight: '600', letterSpacing: -0.7 },
   row: { flexDirection: 'row', gap: 12 },
-  greetingBlock: { backgroundColor: '#fff', borderColor: '#e7e2eb', borderRadius: 16, borderWidth: 1, flex: 1, justifyContent: 'center', padding: 14 },
-  greeting: { color: '#000', fontSize: 20, fontWeight: '600' },
-  subtitle: { color: '#756e7d', fontSize: 12, marginTop: 5 },
-  dateTime: { color: '#7651e8', fontSize: 12, fontWeight: '600', marginTop: 8 },
+  greetingBlock: { backgroundColor: c.surface, borderColor: c.border, borderRadius: 16, borderWidth: 1, flex: 1, justifyContent: 'center', padding: 14 },
+  greeting: { color: c.text, fontSize: 20, fontWeight: '600' },
+  subtitle: { color: c.muted, fontSize: 12, marginTop: 5 },
+  dateTime: { color: c.accent, fontSize: 12, fontWeight: '600', marginTop: 8 },
   avatar: {
     alignItems: 'center',
     backgroundColor: '#f7c2a1',
@@ -78,6 +79,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-})
+}))
 
 export default HomeHeader

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Alert, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, Image, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
 import { createOutfit, fetchClosetItemsForOutfit } from '../services/outfits.js'
+import { analyzeOutfitImage, normalizeAnalysisImage, removeAnalysisImage, uploadAnalysisImage } from '../services/outfitAnalysis.js'
 import { createPost } from '../services/posts.js'
+import { colors, createThemedStyles } from '../theme/theme.js'
 
 function todayKey() {
   const date = new Date()
@@ -18,7 +20,7 @@ function formatCategory(value) {
     : 'Uncategorized'
 }
 
-function DocumentOutfitScreen({ initialItemId = null, initialWornOn = null, onBack, onSaved }) {
+function DocumentOutfitScreen({ initialItemId = null, initialWornOn = null, onBack, onSaved, userId }) {
   const [image, setImage] = useState(null)
   const [closetItems, setClosetItems] = useState([])
   const [selectedIds, setSelectedIds] = useState([])
@@ -31,6 +33,9 @@ function DocumentOutfitScreen({ initialItemId = null, initialWornOn = null, onBa
   const [showShareConfirmation, setShowShareConfirmation] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
+  const [analysisStatus, setAnalysisStatus] = useState('idle')
+  const [analysisError, setAnalysisError] = useState(null)
+  const [analysisResult, setAnalysisResult] = useState(null)
 
   const loadItems = async () => {
     setLoadingItems(true)
@@ -86,7 +91,37 @@ function DocumentOutfitScreen({ initialItemId = null, initialWornOn = null, onBa
       : await ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ['images'] })
 
     setShowPhotoOptions(false)
-    if (!result.canceled) setImage(result.assets[0])
+    if (!result.canceled) {
+      setImage(result.assets[0])
+      setAnalysisStatus('idle')
+      setAnalysisError(null)
+      setAnalysisResult(null)
+    }
+  }
+
+  const analyzeImage = async () => {
+    if (!image) {
+      setAnalysisError('Add an outfit photo before analyzing it.')
+      return
+    }
+
+    setAnalysisStatus('uploading')
+    setAnalysisError(null)
+    setAnalysisResult(null)
+    let storagePath = null
+    try {
+      const analysisImage = await normalizeAnalysisImage(image)
+      storagePath = await uploadAnalysisImage(userId, analysisImage)
+      setAnalysisStatus('analyzing')
+      const result = await analyzeOutfitImage(storagePath, analysisImage.mimeType)
+      setAnalysisResult(result)
+      setSelectedIds((result.matches || []).map((match) => match.clothing_item_id))
+      setAnalysisStatus('complete')
+    } catch (error) {
+      if (storagePath) await removeAnalysisImage(storagePath).catch(() => {})
+      setAnalysisStatus('failed')
+      setAnalysisError(error.message || 'Outfit analysis failed. You can select items manually.')
+    }
   }
 
   const toggleItem = (itemId) => {
@@ -148,6 +183,7 @@ function DocumentOutfitScreen({ initialItemId = null, initialWornOn = null, onBa
   }
 
   const isToday = wornOn === todayKey()
+  const analysisBusy = analysisStatus === 'uploading' || analysisStatus === 'analyzing'
 
   return (
     <SafeAreaView style={styles.container}>
@@ -161,7 +197,7 @@ function DocumentOutfitScreen({ initialItemId = null, initialWornOn = null, onBa
         </View>
         <Text style={styles.subtitle}>Save what you wore and keep your closet history accurate.</Text>
 
-        <Pressable accessibilityRole="button" disabled={saving} onPress={() => setShowPhotoOptions(true)} style={styles.photoPicker}>
+        <Pressable accessibilityRole="button" disabled={saving || analysisBusy} onPress={() => setShowPhotoOptions(true)} style={styles.photoPicker}>
           {image ? (
             <View style={styles.previewFrame}>
               <Image source={{ uri: image.uri }} style={styles.preview} resizeMode="contain" />
@@ -175,17 +211,29 @@ function DocumentOutfitScreen({ initialItemId = null, initialWornOn = null, onBa
           )}
         </Pressable>
 
+        {image ? (
+          <View>
+            <Pressable accessibilityRole="button" disabled={analysisBusy || saving} onPress={analyzeImage} style={styles.analyzeButton}>
+              {analysisBusy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.analyzeButtonText}>{analysisStatus === 'complete' ? 'Analyze again' : 'Analyze outfit with AI'}</Text>}
+            </Pressable>
+            {analysisStatus === 'uploading' && <Text style={styles.analysisHint}>Uploading a temporary copy…</Text>}
+            {analysisStatus === 'analyzing' && <Text style={styles.analysisHint}>Looking for matches in your closet…</Text>}
+            {analysisResult && <View style={styles.analysisResult}><Text style={styles.analysisTitle}>AI suggestions ready</Text><Text style={styles.analysisText}>{analysisResult.matches?.length || 0} closet item{analysisResult.matches?.length === 1 ? '' : 's'} preselected. Review the choices below before saving.</Text>{analysisResult.unmatched_garments?.length ? <Text style={styles.analysisText}>{analysisResult.unmatched_garments.length} garment{analysisResult.unmatched_garments.length === 1 ? '' : 's'} could not be matched.</Text> : null}</View>}
+            {!!analysisError && <Text style={styles.errorText}>{analysisError}</Text>}
+          </View>
+        ) : null}
+
         <View style={styles.field}>
           <Text style={styles.label}>Title (optional)</Text>
-          <TextInput onChangeText={setTitle} placeholder="Friday fit" placeholderTextColor="#756e7d" style={styles.input} value={title} />
+          <TextInput onChangeText={setTitle} placeholder="Friday fit" placeholderTextColor={colors.muted} style={styles.input} value={title} />
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>Date worn</Text>
-          <TextInput autoCapitalize="none" onChangeText={setWornOn} placeholder="YYYY-MM-DD" placeholderTextColor="#756e7d" style={styles.input} value={wornOn} />
+          <TextInput autoCapitalize="none" onChangeText={setWornOn} placeholder="YYYY-MM-DD" placeholderTextColor={colors.muted} style={styles.input} value={wornOn} />
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>Notes (optional)</Text>
-          <TextInput multiline onChangeText={setNotes} placeholder="Where you wore it or how it felt" placeholderTextColor="#756e7d" style={[styles.input, styles.notesInput]} value={notes} />
+          <TextInput multiline onChangeText={setNotes} placeholder="Where you wore it or how it felt" placeholderTextColor={colors.muted} style={[styles.input, styles.notesInput]} value={notes} />
         </View>
 
         <View style={styles.itemsHeader}>
@@ -196,7 +244,7 @@ function DocumentOutfitScreen({ initialItemId = null, initialWornOn = null, onBa
           {!!selectedIds.length && <Text style={styles.selectedCount}>{selectedIds.length} selected</Text>}
         </View>
 
-        {loadingItems ? <ActivityIndicator color="#7651e8" style={styles.loader} /> : null}
+        {loadingItems ? <ActivityIndicator color={colors.accent} style={styles.loader} /> : null}
         {itemsError ? (
           <View style={styles.statusCard}>
             <Text style={styles.statusTitle}>Could not load your closet</Text>
@@ -237,12 +285,12 @@ function DocumentOutfitScreen({ initialItemId = null, initialWornOn = null, onBa
 
         {!!saveError && <Text style={styles.errorText}>{saveError}</Text>}
         {isToday ? (
-          <Pressable accessibilityRole="button" disabled={saving || loadingItems} onPress={shareToday} style={[styles.shareButton, (saving || loadingItems) && styles.disabledButton]}>
+            <Pressable accessibilityRole="button" disabled={saving || loadingItems || analysisBusy} onPress={shareToday} style={[styles.shareButton, (saving || loadingItems || analysisBusy) && styles.disabledButton]}>
             <Text style={styles.shareButtonText}>Save & share to community</Text>
           </Pressable>
         ) : null}
-        <Pressable accessibilityRole="button" disabled={saving || loadingItems} onPress={save} style={[styles.saveButton, (saving || loadingItems) && styles.disabledButton]}>
-          {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveButtonText}>Save outfit</Text>}
+        <Pressable accessibilityRole="button" disabled={saving || loadingItems || analysisBusy} onPress={save} style={[styles.saveButton, (saving || loadingItems || analysisBusy) && styles.disabledButton]}>
+          {saving ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.saveButtonText}>Save outfit</Text>}
         </Pressable>
       </ScrollView>
 
@@ -275,61 +323,67 @@ function DocumentOutfitScreen({ initialItemId = null, initialWornOn = null, onBa
   )
 }
 
-const styles = StyleSheet.create({
-  container: { backgroundColor: '#fbfafc', flex: 1 },
+const styles = createThemedStyles((c) => ({
+  container: { backgroundColor: c.background, flex: 1 },
   content: { paddingBottom: 30, paddingHorizontal: 20, paddingTop: 22 },
   header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  backText: { color: '#7651e8', fontSize: 14, fontWeight: '700' },
-  title: { color: '#19171d', fontSize: 22, fontWeight: '700' },
+  backText: { color: c.accent, fontSize: 14, fontWeight: '700' },
+  title: { color: c.text, fontSize: 22, fontWeight: '700' },
   headerSpacer: { width: 45 },
-  subtitle: { color: '#756e7d', fontSize: 13, marginTop: 8 },
-  photoPicker: { alignItems: 'center', backgroundColor: '#eee9ff', borderColor: '#d9ccff', borderRadius: 16, borderStyle: 'dashed', borderWidth: 1, marginTop: 22, overflow: 'hidden', paddingVertical: 24 },
-  photoIcon: { color: '#7651e8', fontSize: 29, fontWeight: '300' },
-  previewFrame: { backgroundColor: '#ded3fb', height: 360, width: '100%' },
+  subtitle: { color: c.muted, fontSize: 13, marginTop: 8 },
+  photoPicker: { alignItems: 'center', backgroundColor: c.accentSoft, borderColor: c.accentBorder, borderRadius: 16, borderStyle: 'dashed', borderWidth: 1, marginTop: 22, overflow: 'hidden', paddingVertical: 24 },
+  photoIcon: { color: c.accent, fontSize: 29, fontWeight: '300' },
+  previewFrame: { backgroundColor: c.accentBorder, height: 360, width: '100%' },
   preview: { height: '100%', width: '100%' },
-  photoTitle: { color: '#7651e8', fontSize: 14, fontWeight: '700', marginTop: 4 },
-  photoHint: { color: '#756e7d', fontSize: 11, marginTop: 4 },
+  photoTitle: { color: c.accent, fontSize: 14, fontWeight: '700', marginTop: 4 },
+  photoHint: { color: c.muted, fontSize: 11, marginTop: 4 },
+  analyzeButton: { alignItems: 'center', backgroundColor: c.accent, borderRadius: 11, marginTop: 12, paddingVertical: 12 },
+  analyzeButtonText: { color: c.onAccent, fontSize: 13, fontWeight: '700' },
+  analysisHint: { color: c.muted, fontSize: 11, marginTop: 6, textAlign: 'center' },
+  analysisResult: { backgroundColor: c.accentSoft, borderRadius: 11, marginTop: 10, padding: 12 },
+  analysisTitle: { color: c.accent, fontSize: 12, fontWeight: '700' },
+  analysisText: { color: c.muted, fontSize: 11, lineHeight: 16, marginTop: 3 },
   field: { marginTop: 15 },
-  label: { color: '#19171d', fontSize: 12, fontWeight: '700', marginBottom: 6 },
-  input: { backgroundColor: '#fff', borderColor: '#e7e2eb', borderRadius: 10, borderWidth: 1, color: '#19171d', fontSize: 14, paddingHorizontal: 12, paddingVertical: 11 },
+  label: { color: c.text, fontSize: 12, fontWeight: '700', marginBottom: 6 },
+  input: { backgroundColor: c.surface, borderColor: c.border, borderRadius: 10, borderWidth: 1, color: c.text, fontSize: 14, paddingHorizontal: 12, paddingVertical: 11 },
   notesInput: { minHeight: 82, textAlignVertical: 'top' },
   itemsHeader: { alignItems: 'flex-end', flexDirection: 'row', justifyContent: 'space-between', marginTop: 26 },
-  sectionTitle: { color: '#19171d', fontSize: 16, fontWeight: '700' },
-  sectionHint: { color: '#756e7d', fontSize: 12, marginTop: 4 },
-  selectedCount: { color: '#7651e8', fontSize: 12, fontWeight: '700' },
+  sectionTitle: { color: c.text, fontSize: 16, fontWeight: '700' },
+  sectionHint: { color: c.muted, fontSize: 12, marginTop: 4 },
+  selectedCount: { color: c.accent, fontSize: 12, fontWeight: '700' },
   loader: { marginVertical: 24 },
-  statusCard: { backgroundColor: '#fff', borderRadius: 12, marginTop: 14, padding: 16 },
-  statusTitle: { color: '#19171d', fontSize: 14, fontWeight: '700' },
-  statusText: { color: '#756e7d', fontSize: 12, lineHeight: 18, marginTop: 5 },
-  retryButton: { alignSelf: 'flex-start', backgroundColor: '#eee9ff', borderRadius: 9, marginTop: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  retryText: { color: '#7651e8', fontSize: 12, fontWeight: '700' },
+  statusCard: { backgroundColor: c.surface, borderRadius: 12, marginTop: 14, padding: 16 },
+  statusTitle: { color: c.text, fontSize: 14, fontWeight: '700' },
+  statusText: { color: c.muted, fontSize: 12, lineHeight: 18, marginTop: 5 },
+  retryButton: { alignSelf: 'flex-start', backgroundColor: c.accentSoft, borderRadius: 9, marginTop: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  retryText: { color: c.accent, fontSize: 12, fontWeight: '700' },
   itemGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
   itemCard: { width: '31%' },
   selectedItemCard: { opacity: 0.95 },
-  itemImage: { alignItems: 'center', backgroundColor: '#eee9ff', borderColor: '#e7e2eb', borderRadius: 11, borderWidth: 1, height: 100, justifyContent: 'center', overflow: 'hidden', position: 'relative' },
+  itemImage: { alignItems: 'center', backgroundColor: c.accentSoft, borderColor: c.border, borderRadius: 11, borderWidth: 1, height: 100, justifyContent: 'center', overflow: 'hidden', position: 'relative' },
   itemPhoto: { height: '100%', width: '100%' },
-  noPhoto: { color: '#756e7d', fontSize: 11 },
-  selectedBadge: { alignItems: 'center', backgroundColor: '#7651e8', borderColor: '#fff', borderRadius: 12, borderWidth: 2, height: 24, justifyContent: 'center', position: 'absolute', right: 6, top: 6, width: 24 },
-  selectedBadgeText: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  itemName: { color: '#19171d', fontSize: 11, fontWeight: '700', marginTop: 5 },
-  itemMeta: { color: '#756e7d', fontSize: 10, marginTop: 2 },
-  errorText: { color: '#c0392b', fontSize: 12, marginTop: 14 },
-  saveButton: { alignItems: 'center', backgroundColor: '#7651e8', borderRadius: 11, marginTop: 24, paddingVertical: 13 },
-  shareButton: { alignItems: 'center', borderColor: '#7651e8', borderRadius: 11, borderWidth: 1, marginTop: 12, paddingVertical: 12 },
+  noPhoto: { color: c.muted, fontSize: 11 },
+  selectedBadge: { alignItems: 'center', backgroundColor: c.accent, borderColor: c.surface, borderRadius: 12, borderWidth: 2, height: 24, justifyContent: 'center', position: 'absolute', right: 6, top: 6, width: 24 },
+  selectedBadgeText: { color: c.onAccent, fontSize: 14, fontWeight: '700' },
+  itemName: { color: c.text, fontSize: 11, fontWeight: '700', marginTop: 5 },
+  itemMeta: { color: c.muted, fontSize: 10, marginTop: 2 },
+  errorText: { color: c.danger, fontSize: 12, marginTop: 14 },
+  saveButton: { alignItems: 'center', backgroundColor: c.accent, borderRadius: 11, marginTop: 24, paddingVertical: 13 },
+  shareButton: { alignItems: 'center', borderColor: c.accent, borderRadius: 11, borderWidth: 1, marginTop: 12, paddingVertical: 12 },
   disabledButton: { opacity: 0.6 },
-  saveButtonText: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  shareButtonText: { color: '#7651e8', fontSize: 14, fontWeight: '700' },
-  modalBackdrop: { alignItems: 'center', backgroundColor: '#19171d99', flex: 1, justifyContent: 'center', padding: 20 },
-  photoModal: { backgroundColor: '#fff', borderRadius: 18, padding: 20, width: '100%' },
-  confirmationCard: { backgroundColor: '#fff', borderRadius: 18, padding: 20, width: '100%' },
-  confirmationText: { color: '#756e7d', fontSize: 13, lineHeight: 19, marginBottom: 6 },
-  confirmShareButton: { alignItems: 'center', backgroundColor: '#7651e8', borderRadius: 11, marginTop: 12, paddingVertical: 12 },
-  confirmShareText: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  modalTitle: { color: '#19171d', fontSize: 18, fontWeight: '700', marginBottom: 10 },
-  photoOption: { borderBottomColor: '#e7e2eb', borderBottomWidth: 1, paddingVertical: 15 },
-  photoOptionText: { color: '#19171d', fontSize: 14 },
+  saveButtonText: { color: c.onAccent, fontSize: 14, fontWeight: '700' },
+  shareButtonText: { color: c.accent, fontSize: 14, fontWeight: '700' },
+  modalBackdrop: { alignItems: 'center', backgroundColor: c.overlay, flex: 1, justifyContent: 'center', padding: 20 },
+  photoModal: { backgroundColor: c.surface, borderRadius: 18, padding: 20, width: '100%' },
+  confirmationCard: { backgroundColor: c.surface, borderRadius: 18, padding: 20, width: '100%' },
+  confirmationText: { color: c.muted, fontSize: 13, lineHeight: 19, marginBottom: 6 },
+  confirmShareButton: { alignItems: 'center', backgroundColor: c.accent, borderRadius: 11, marginTop: 12, paddingVertical: 12 },
+  confirmShareText: { color: c.onAccent, fontSize: 14, fontWeight: '700' },
+  modalTitle: { color: c.text, fontSize: 18, fontWeight: '700', marginBottom: 10 },
+  photoOption: { borderBottomColor: c.border, borderBottomWidth: 1, paddingVertical: 15 },
+  photoOptionText: { color: c.text, fontSize: 14 },
   cancelOption: { paddingTop: 15 },
-  cancelText: { color: '#7651e8', fontSize: 14, fontWeight: '700', textAlign: 'center' },
-})
+  cancelText: { color: c.accent, fontSize: 14, fontWeight: '700', textAlign: 'center' },
+}))
 
 export default DocumentOutfitScreen
