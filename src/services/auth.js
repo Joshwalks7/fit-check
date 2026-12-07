@@ -1,5 +1,6 @@
 import { makeRedirectUri } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 import { supabase } from '../lib/supabase';
 
 // user sign up
@@ -35,6 +36,20 @@ WebBrowser.maybeCompleteAuthSession();
 
 export async function signInWithGoogle() {
   try {
+    // On web, OAuth should return to the host the app is currently running on.
+    // Using makeRedirectUri here would produce the local Expo callback instead
+    // of the deployed Render URL.
+    if (Platform.OS === 'web') {
+      const redirectUrl = window.location.origin;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: redirectUrl },
+      });
+
+      if (error) throw error;
+      return;
+    }
+
     const redirectUrl = makeRedirectUri({
       scheme: 'my-app', // Make sure this matches your app.json scheme or app slug
     });
