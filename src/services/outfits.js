@@ -123,6 +123,7 @@ export async function createOutfit({ image, wornOn, title, notes, clothingItemId
     if (itemsError) throw itemsError
     return outfit
   } catch (error) {
+    // Avoid leaving an orphaned image or partial outfit when either database write fails.
     if (outfitId) await supabase.from('outfits').delete().eq('id', outfitId)
     await supabase.storage.from(OUTFIT_BUCKET).remove([photoPath])
     throw error

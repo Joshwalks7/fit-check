@@ -89,6 +89,7 @@ function MarketplaceScreen({ onCreateListing, onMyListings, onMessageSeller }) {
 
   const toggleSaved = async (listing) => {
     const nextSaved = !listing.isSaved
+    // Update the UI immediately, then restore the previous state if Supabase rejects it.
     setListings((current) => current.map((item) => item.listing_id === listing.listing_id ? { ...item, isSaved: nextSaved } : item))
     setSelectedListing((current) => current?.listing_id === listing.listing_id ? { ...current, isSaved: nextSaved } : current)
     try {

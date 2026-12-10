@@ -7,6 +7,7 @@ const MAX_ANALYSIS_DIMENSION = 1600
 export async function normalizeAnalysisImage(image) {
   if (!image?.uri) throw new Error('Choose an outfit photo before analyzing it.')
 
+  // Keep the AI copy smaller while leaving the original photo untouched for saving.
   const width = Number(image.width) || 0
   const height = Number(image.height) || 0
   const largestDimension = Math.max(width, height)
@@ -67,6 +68,7 @@ export async function uploadAnalysisImage(userId, image) {
 
 export async function removeAnalysisImage(path) {
   if (!path) return
+  // Analysis images are temporary and should not remain in storage after the request.
   const { error } = await supabase.storage.from(BUCKET).remove([path])
   if (error) throw error
 }

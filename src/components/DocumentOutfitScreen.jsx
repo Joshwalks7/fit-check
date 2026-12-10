@@ -110,6 +110,7 @@ function DocumentOutfitScreen({ initialItemId = null, initialWornOn = null, onBa
     setAnalysisResult(null)
     let storagePath = null
     try {
+      // The temporary image is deleted on failure and by the Edge Function after analysis.
       const analysisImage = await normalizeAnalysisImage(image)
       storagePath = await uploadAnalysisImage(userId, analysisImage)
       setAnalysisStatus('analyzing')
